@@ -16,7 +16,7 @@ public readonly record struct SqliteBackupTarget(string Project, string Database
 /// SQLite has no server to talk to — <c>.dump</c> is its equivalent of SQL
 /// Server's <c>BACKUP DATABASE</c>: a single engine-verified snapshot rather
 /// than trusting the raw <c>.db</c> file robocopy already copied (which can be
-/// mid-write or WAL-split). Mirrors <see cref="SqlBackupService"/>: pure
+/// mid-write or WAL-split). Same shape as the other backup services: pure
 /// helpers for path/arg/exit-code logic (so tests don't touch a real database)
 /// and an injectable runner so the process plumbing can be faked.
 /// </summary>

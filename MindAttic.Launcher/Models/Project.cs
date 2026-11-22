@@ -25,17 +25,12 @@ public sealed class Project
     public string? ColorScheme { get; set; }
 
     /// <summary>
-    /// SQL Server instance hosting this project's databases (e.g. <c>localhost</c>,
-    /// <c>.\SQLEXPRESS</c>). Null/blank falls back to
-    /// <see cref="Services.SqlBackupService.DefaultInstance"/>. Only consulted when
-    /// <see cref="Databases"/> is non-empty.
-    /// </summary>
-    public string? SqlServer { get; set; }
-
-    /// <summary>
-    /// Names of the SQL Server databases that belong to this project. The backup
-    /// step issues a full <c>BACKUP DATABASE</c> (schema + data) for each into the
-    /// dated backup folder. Empty means the project has no databases to back up.
+    /// Names of the Azure SQL databases that belong to this project (M.LNCH-T137; local SQL Server is
+    /// retired, and with it the old per-project <c>sqlServer</c> instance). The server isn't stored: the
+    /// backup finds each database by name on the Azure SQL servers the signed-in az account sees, wakes it
+    /// through kickstart.ps1 and exports it to <c>Databases\&lt;server&gt;\&lt;db&gt;.sql</c> (schema + data).
+    /// The nightly <c>backup</c> exports exactly these; the Backup menu ticks them and offers every other
+    /// Azure database too. Empty means the nightly run exports nothing for this project.
     /// </summary>
     public List<string> Databases { get; set; } = new();
 

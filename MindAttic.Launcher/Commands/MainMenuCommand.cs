@@ -99,7 +99,9 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
 
         var commit   = new CommitMenu(store, git, tagged);
         var open     = new OpenProjectMenu(store, providers, wt, tagged);
-        var backup   = new BackupMenu(new BackupService(), store, new SqlBackupService(), new SqliteBackupService(), new AppDataBackupService(), tagged);
+        var kickstart = new KickstartService();
+        var backup   = new BackupMenu(new BackupService(), store, kickstart, new SqliteBackupService(), new AppDataBackupService(), tagged);
+        var azure    = new AzureMenu(kickstart);
         var scheduledBackup = new ScheduledBackupMenu();
         var settingsMenu = new SettingsMenu(providers, store);
         var tickets = new TicketsMenu(Directory.Exists(ExePath.WorkspaceRoot) ? ExePath.WorkspaceRoot : MindAtticRoot());
@@ -138,6 +140,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
             new() { Name = "Tickets",                       Description = "open tickets, repo status and ticket-log checks across the workspace", Tag = "tickets" },
             new() { Name = "Backup",                        Description = "back up MindAttic to R:\\Backup\\MindAttic", Tag = "backup" },
             new() { Name = "Scheduled Backup",              Description = "status and toggle for the nightly backup task", Tag = "schedule" },
+            new() { Name = "Azure",                         Description = "kickstart sleeping Azure web apps and their databases", Tag = "azure" },
             new() { Name = "Orchestrator",                  Description = "the dashboard: every session, the token budget and pace, the ticket queue", Tag = "orchestrator" },
             new() { Name = "Open settings",                      Description = "in MindAttic Vault: agent CLIs and models, keys, roster, terminal", Tag = "settings" },
             new() { Name = "Open Command Prompt (Admin)",   Description = "open cmd as Administrator at the workspace root", Tag = "cmd" },
@@ -175,6 +178,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
                 case "open":     open.Run(); break;
                 case "backup":   backup.Run(); break;
                 case "schedule": scheduledBackup.Run(); break;
+                case "azure":    azure.Run(); break;
                 case "orchestrator": OpenOrchestrator(); break;
                 case "settings": settingsMenu.Run(); break;
                 case "cmd":

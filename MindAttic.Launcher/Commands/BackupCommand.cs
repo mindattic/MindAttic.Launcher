@@ -10,7 +10,7 @@ namespace MindAttic.Launcher.Commands;
 /// <summary>
 /// Out-of-menu, non-interactive backup subcommand — what a scheduled task calls instead of the
 /// interactive Backup menu. Runs the exact same services
-/// (<see cref="BackupService"/>/<see cref="AppDataBackupService"/>/<see cref="SqlBackupService"/>/
+/// (<see cref="BackupService"/>/<see cref="AppDataBackupService"/>/<see cref="AzureSqlExportService"/>/
 /// <see cref="SqliteBackupService"/>) <c>Menus.BackupMenu</c> uses, so "manual" and "automated"
 /// backups are provably the same code path, not two implementations that can drift apart.
 /// </summary>
@@ -24,15 +24,14 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         public int? Keep { get; init; }
     }
 
-    /// <summary>The services <see cref="Run"/> drives, as delegates so tests never reach robocopy/sqlcmd/sqlite3/az.</summary>
+    /// <summary>The services <see cref="Run"/> drives, as delegates so tests never reach robocopy/Azure/sqlite3/az.</summary>
     public sealed record Deps(
         string BackupBase,
         Func<string> ResolveTargetFolder,
         Func<string, BackupResult> RunFiles,
         Func<string, AppDataBackupResult> ZipAppData,
         Func<AppSettings> LoadSettings,
-        Func<string, AppSettings, DatabaseDiscoveryResult> DiscoverDatabases,
-        Func<IReadOnlyList<BackupTarget>, string, AppSettings, IReadOnlyList<DatabaseBackupResult>> BackupSql,
+        Func<IReadOnlyList<string>, string, AppSettings, IReadOnlyList<AzureSqlExportResult>> ExportAzureSql,
         Func<IReadOnlyList<SqliteBackupTarget>, string, IReadOnlyList<SqliteBackupResult>> BackupSqlite,
         Func<string, IReadOnlyList<string>> ListFolders,
         Action<string> DeleteFolder,
@@ -45,19 +44,14 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         var appData = new AppDataBackupService();
         var sqlite = new SqliteBackupService();
         var azure = new AzureBlobBackupService();
-        SqlBackupService Sql(AppSettings s) => new()
-        {
-            LoginTimeoutSeconds = s.BackupSqlLoginTimeoutSeconds,
-            OnNote = Note
-        };
         return new Deps(
             backup.BackupBase,
             backup.ResolveTargetFolder,
             t => backup.Run(t),
             appData.Zip,
             store.Load,
-            (server, s) => Sql(s).DiscoverDatabases(server),
-            (targets, t, s) => Sql(s).Backup(targets, t, onDone: ReportDatabase),
+            (names, t, s) => new AzureSqlExportService { WakeTimeoutSeconds = s.BackupAzureSqlWakeTimeoutSeconds }
+                .Export(names, t, progress: Note, onDone: ReportDatabase),
             (targets, t) => sqlite.Backup(targets, t),
             baseFolder => Directory.Exists(baseFolder) ? Directory.GetDirectories(baseFolder) : [],
             folder => Directory.Delete(folder, recursive: true),
@@ -87,7 +81,7 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
 
     /// <summary>
     /// Order matters (M.LNCH-T128). The workspace file copy takes hours, and a restart, crash or power
-    /// loss during it used to end the run before a single database was backed up. So the databases go
+    /// loss during it used to end the run before a single database was backed up. So the Azure SQL exports go
     /// first (minutes), then the small steps, then the long file copy, then the local prune, and last
     /// the upload to Azure, which can take hours on a home connection and must never hold up or undo
     /// anything local. Every step is isolated: one throwing or failing never skips the ones after it.
@@ -123,53 +117,23 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
             Fail($"Could not read settings ({ex.Message}); using the default backup settings and no per-project databases.");
         }
 
-        // 1. SQL Server: every online user database on every configured instance, plus whatever projects list.
-        IReadOnlyList<BackupTarget> dbTargets = [];
-        IReadOnlyList<DatabaseBackupResult> dbResults = [];
+        // 1. Azure SQL (M.LNCH-T137; local SQL Server is retired): every database a project lists, woken through
+        //    kickstart.ps1 and exported to Databases\<server>\<db>.sql. None listed is a skip that says so. The
+        //    whole-subscription Azure backup is the tiered bacpac job (docs/ops/azure-migration/Backup-Scheduled.ps1);
+        //    this exports only what the roster asks for, so a nightly run never wakes every serverless database.
+        IReadOnlyList<AzureSqlExportResult> dbResults = [];
         try
         {
-            dbTargets = SqlBackupService.CollectTargets(settingsData);
-            var instances = SqlBackupService.ResolveInstances(settingsData.BackupSqlInstances);
-            // M.LNCH-T133: with the databases on Azure SQL there may be no local SQL Server. An empty
-            // instance list, or a listed instance nothing answers on, is a skip that says so, not a failure.
-            if (instances.Count == 0)
-                Note("SQL Server backup: no instances are configured (Backup > SQL Server instances is empty); instance discovery skipped.");
-            var unreachable = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var instance in instances)
-            {
-                var found = d.DiscoverDatabases(instance, settingsData);
-                if (found.Ok)
-                {
-                    dbTargets = SqlBackupService.Merge(dbTargets, found.Targets);
-                    Note($"Database discovery on {instance}: {found.Targets.Count} found");
-                }
-                else if (found.Unreachable && settingsData.BackupSqlSkipUnreachableInstances)
-                {
-                    unreachable.Add(instance);
-                    Note($"SQL Server instance {instance} is not reachable (not running or not installed); SKIPPED, nothing backed up from it. {FirstLine(found.Output)}");
-                }
-                else
-                {
-                    // An instance that is listed but can't be read means its databases are not being backed up.
-                    ok = false;
-                    Fail($"Database discovery on {instance} FAILED: {found.Output}");
-                }
-            }
-            if (unreachable.Count > 0)
-            {
-                // A project-listed database on an instance that isn't there would only fail one BACKUP each.
-                var dropped = dbTargets.Count(t => unreachable.Contains(t.Server));
-                dbTargets = dbTargets.Where(t => !unreachable.Contains(t.Server)).ToList();
-                if (dropped > 0) Note($"SQL Server backup: {dropped} project-listed database(s) on unreachable instance(s) skipped.");
-            }
-            if (dbTargets.Count == 0)
-                Note("SQL Server backup: no local databases to back up; step skipped.");
-            dbResults = d.BackupSql(dbTargets, target, settingsData);
+            var names = AzureSqlExportService.CollectDatabaseNames(settingsData);
+            if (names.Count == 0)
+                Note("Azure SQL backup: no project lists a database (a project's Databases list in Vault); step skipped.");
+            else
+                dbResults = d.ExportAzureSql(names, target, settingsData);
         }
         catch (Exception ex)
         {
             ok = false;
-            Fail($"SQL Server backup step failed: {ex.Message}");
+            Fail($"Azure SQL backup step failed: {ex.Message}");
         }
         ok &= dbResults.All(r => r.Ok);
         Serilog.Log.Information(
@@ -262,7 +226,7 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         try
         {
             upload = d.UploadDatabases(
-                Path.Combine(target, SqlBackupService.DatabasesSubfolder), Path.GetFileName(target), settingsData);
+                Path.Combine(target, AzureSqlExportService.DatabasesSubfolder), Path.GetFileName(target), settingsData);
         }
         catch (Exception ex)
         {
@@ -284,14 +248,11 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
     }
 
     /// <summary>One database's result, printed and logged as it finishes so a killed run still shows how far it got.</summary>
-    private static void ReportDatabase(DatabaseBackupResult r)
+    private static void ReportDatabase(AzureSqlExportResult r)
     {
-        if (r.Ok) Note($"{r.Database}@{r.Server}: OK ({r.Elapsed.TotalSeconds:F0}s)");
-        else Fail($"{r.Database}@{r.Server}: FAILED (sqlcmd exit {r.ExitCode}) {r.Output}");
+        if (r.Ok) Note($"{r.Database}@{r.Server}: OK ({r.Tables} tables, {r.InsertStatements:n0} rows, {FormatBytes(r.Bytes)}, {r.Elapsed.TotalSeconds:F0}s) -> {r.ExportFile}");
+        else Fail($"{r.Database}@{r.Server}: FAILED {r.Output}");
     }
-
-    private static string FirstLine(string text) =>
-        (text ?? "").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0) ?? "";
 
     private static void Note(string message)
     {

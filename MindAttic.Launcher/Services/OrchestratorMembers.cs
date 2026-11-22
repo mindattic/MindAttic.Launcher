@@ -20,7 +20,7 @@ public sealed record MemberOption(string Email, string? Name, string Role, strin
 /// <summary>
 /// The organization's current members and their eligibility (M.LNCH-T71), read from <c>orchestrator members --json</c> —
 /// the same <c>orchestrator</c> CLI <see cref="ClaudeAccountCatalog"/> already shells out to, backed by whichever store
-/// MindAttic.Orchestrator is configured for (SQLite or the full SQL Server instance, M.ORCH-T658). This replaces enumerating
+/// MindAttic.Orchestrator is configured for (SQLite or SQL Server, now Azure SQL, M.ORCH-T658; the Launcher never opens it itself). This replaces enumerating
 /// local <c>~/.claude-accounts</c> folders (<see cref="ClaudeAccountCatalog.PerCliLogins"/>) as the source for "who may use
 /// this Launcher": a folder only shows who has ever signed in on this machine, not who is an active member of the org right
 /// now, so it drifts as people join, leave or go on hold. <c>orchestrator</c> not being on PATH, erroring, timing out or

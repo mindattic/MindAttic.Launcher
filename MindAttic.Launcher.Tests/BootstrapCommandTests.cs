@@ -16,7 +16,6 @@ public sealed class BootstrapCommandTests
             AiClis: Phase("ai-clis"),
             RestoreAppData: Phase("appdata"),
             Repos: Phase("repos"),
-            StartLocalDb: Phase("localdb"),
             RestoreDatabases: Phase("databases"));
     }
 
@@ -32,19 +31,9 @@ public sealed class BootstrapCommandTests
             Assert.That(ok, Is.True);
             Assert.That(order, Is.EqualTo(new[]
             {
-                "prerequisites", "optional", "ai-clis", "appdata", "repos", "localdb", "databases"
+                "prerequisites", "optional", "ai-clis", "appdata", "repos", "databases"
             }));
         });
-    }
-
-    [Test]
-    public void LocalDB_is_started_before_the_databases_are_restored()
-    {
-        var order = new List<string>();
-
-        BootstrapCommand.RunPhases(Recording(order));
-
-        Assert.That(order.IndexOf("localdb"), Is.LessThan(order.IndexOf("databases")));
     }
 
     [Test]
@@ -57,7 +46,7 @@ public sealed class BootstrapCommandTests
         Assert.Multiple(() =>
         {
             Assert.That(ok, Is.False);
-            Assert.That(order, Has.Count.EqualTo(7));
+            Assert.That(order, Has.Count.EqualTo(6));
         });
     }
 
@@ -81,7 +70,6 @@ public sealed class BootstrapCommandTests
             token ?? (() => "tok"),
             tagged ?? (() => new HashSet<string>()),
             restoreAppData ?? (_ => true),
-            (_, _) => true,
             _ => true,
             backupBase);
 
@@ -128,8 +116,8 @@ public sealed class BootstrapCommandTests
     public void Skip_optional_never_prompts()
     {
         var prompts = 0;
-        var seams = Fake(prereq: Prereq(exists: c => c is "sqlcmd" or "sqllocaldb"), confirm: _ => { prompts++; return false; });
-        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = TempDir(), Server = "SomeServer" };
+        var seams = Fake(prereq: Prereq(exists: c => c is "az" or "sqlcmd"), confirm: _ => { prompts++; return false; });
+        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = TempDir() };
 
         BootstrapCommand.Run(TempDir(), settings, seams);
 
@@ -157,7 +145,7 @@ public sealed class BootstrapCommandTests
     public void A_failed_hard_prerequisite_yields_exit_code_1()
     {
         var seams = Fake(prereq: Prereq(exists: c => c != "sqlcmd"));
-        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = TempDir(), Server = "SomeServer" };
+        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = TempDir() };
 
         Assert.That(BootstrapCommand.Run(TempDir(), settings, seams), Is.EqualTo(1));
     }
@@ -165,7 +153,7 @@ public sealed class BootstrapCommandTests
     [Test]
     public void A_failed_clone_yields_exit_code_1_and_all_good_yields_0()
     {
-        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = TempDir(), Server = "SomeServer" };
+        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = TempDir() };
         var failing = new WorkspaceCloneService((_, _, _) => (false, "boom"), _ => (true, null));
 
         Assert.Multiple(() =>
@@ -208,7 +196,7 @@ public sealed class BootstrapCommandTests
         var from = TempDir();
         string? restored = null;
         var seams = Fake(restoreAppData: f => { restored = f; return true; }, backupBase: b);
-        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = from, Server = "SomeServer" };
+        var settings = new BootstrapCommand.Settings { SkipOptional = true, From = from };
 
         BootstrapCommand.Run(TempDir(), settings, seams);
 

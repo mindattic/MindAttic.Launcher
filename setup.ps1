@@ -30,7 +30,7 @@
       - If a GitHub token was given, runs 'adopt-repos' to save it and tag
         every repo it can see as 'wip'.
       - Creates the Desktop shortcut, if asked for.
-      - Offers to run 'bootstrap' (install sqlcmd/LocalDB, clone every other wip-tagged repo,
+      - Offers to run 'bootstrap' (install az/sqlcmd, clone every other wip-tagged repo,
         restore the latest reachable backup) or just launch the app.
 
     git and the .NET SDK are the only two tools that must already exist on PATH to get this far
@@ -124,7 +124,7 @@ $hasGit    = Install-ViaWingetIfMissing 'git' 'Git.Git' 'git'
 $hasWt     = Test-OnPath 'wt'
 
 if ($hasWt)     { Write-Ok "Windows Terminal (wt) found" } else { Write-Warn2 "wt not found on PATH - agent tabs won't be able to open until Windows Terminal is installed." }
-foreach ($tool in 'robocopy', 'sqlcmd') {
+foreach ($tool in 'robocopy', 'az', 'sqlcmd') {
     if (-not (Test-OnPath $tool)) { Write-Warn2 "$tool not found - the 'bootstrap' command (after setup) installs it." }
 }
 
@@ -213,7 +213,6 @@ while ($true) {
         tabAlias    = $null
         tabColor    = $tabColor
         colorScheme = "MindAttic-$name"
-        sqlServer   = $null
         databases   = @()
     }
     Write-Ok "Will register '$name' at $candidateFull"
@@ -309,7 +308,7 @@ Write-Step "Done"
 Write-Ok "Deployed to $deployDir"
 if ($exampleProject) { Write-Ok "Roster seeded with '$($exampleProject.name)'" }
 
-if (Read-YesNo "Run new-machine bootstrap now (install sqlcmd/LocalDB, clone every other tagged repo, restore the latest reachable backup)" $true) {
+if (Read-YesNo "Run new-machine bootstrap now (install az/sqlcmd, clone every other tagged repo, restore the latest reachable backup)" $true) {
     & $exe bootstrap --workspace-root $workspaceFull
 }
 elseif (Read-YesNo "Launch MindAttic.Launcher now" $true) {

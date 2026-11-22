@@ -25,7 +25,7 @@ public sealed record AzureUploadResult(
 /// Off-machine copy of the night's <c>Databases</c> folder (M.LNCH-T128): the backup disk is inside the
 /// same PC as the databases, so on its own it survives nothing that takes the PC. Uploads the folder to
 /// an Azure blob container under the dated folder's name as the prefix
-/// (<c>{yyyy-MM-dd}/{instance}/{db}.bak</c>) by shelling out to the signed-in Azure CLI
+/// (<c>{yyyy-MM-dd}/{server}/{db}.sql</c>, the Azure SQL exports since M.LNCH-T137, plus the SQLite dumps) by shelling out to the signed-in Azure CLI
 /// (<c>--auth-mode login</c>: no keys, nothing secret in settings), checks what arrived against what was
 /// sent, and only then deletes dated prefixes beyond the newest N. A failed, partial, timed-out or
 /// interrupted upload deletes nothing.

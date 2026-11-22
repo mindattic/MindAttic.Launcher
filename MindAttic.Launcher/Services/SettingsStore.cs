@@ -58,7 +58,29 @@ public sealed class SettingsStore
         if (!store.Exists())
             SeedFromLegacyIfPresent();
 
-        return Known(store.LoadOrSeed());
+        var settings = store.LoadOrSeed();
+        if (DropRetiredKeys(settings))
+        {
+            try { store.Save(settings); } catch { /* read-only or locked: dropped again next load */ }
+        }
+        return Known(settings);
+    }
+
+    /// <summary>
+    /// Removes the local-SQL-Server keys M.LNCH-T137 retired (the backup's instance list and sqlcmd settings at the
+    /// top, each project's <c>sqlServer</c>). They'd otherwise ride along forever in the unknown-key bags that keep
+    /// other tools' keys. Returns whether anything was removed.
+    /// </summary>
+    internal static bool DropRetiredKeys(AppSettings settings)
+    {
+        var changed = false;
+        if (settings.Extra is { } extra)
+            foreach (var key in AppSettings.RetiredKeys)
+                changed |= extra.Remove(key);
+        foreach (var p in settings.Projects ?? [])
+            if (p.Extra is { } pe)
+                changed |= pe.Remove("sqlServer");
+        return changed;
     }
 
     public void Save(AppSettings settings) => store.Save(settings);

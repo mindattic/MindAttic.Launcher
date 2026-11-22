@@ -36,30 +36,23 @@ public sealed class AppSettings
     [Setting("Never offer these repos", Group = "Projects", Order = 2, Help = "Repo folders startup discovery won't offer to add.")]
     public List<string>? DiscoveryIgnore { get; set; }
 
-    // ---- Backup (M.LNCH-T128) ----
+    // ---- Backup (M.LNCH-T128; Azure SQL since M.LNCH-T137) ----
 
     /// <summary>
-    /// SQL Server instances whose every online user database the backup discovers and backs up, on top of
-    /// any database a project lists itself. Null (the key absent) means
-    /// <see cref="Services.SqlBackupService.DefaultInstances"/>; an empty list means none.
+    /// The local SQL Server settings this replaced (M.LNCH-T137): the instance list, "skip unreachable
+    /// instances" and the sqlcmd login timeout. Local SQL Server is retired; <see cref="Services.SettingsStore"/>
+    /// drops these keys from settings.json on load.
     /// </summary>
-    [Setting("SQL Server instances", Group = "Backup", Order = 1,
-        Help = "Every online user database on each instance is backed up to Databases\\<instance>\\<db>.bak. Default: localhost and (localdb)\\MSSQLLocalDB.")]
-    public List<string>? BackupSqlInstances { get; set; } = [.. Services.SqlBackupService.DefaultInstances];
+    internal static readonly string[] RetiredKeys =
+        ["backupSqlInstances", "backupSqlSkipUnreachableInstances", "backupSqlLoginTimeoutSeconds"];
 
     /// <summary>
-    /// When true (the default), an instance in <see cref="BackupSqlInstances"/> that no server answers on
-    /// (stopped, uninstalled, or sqlcmd itself is gone) is skipped with a log line instead of failing the
-    /// backup: after the move to Azure SQL there may be no local SQL Server at all (M.LNCH-T133). An
-    /// instance that answers and refuses, and a database whose BACKUP fails, are still failures.
+    /// How long the backup waits for a paused serverless Azure SQL database to wake (through kickstart.ps1)
+    /// before giving up on it.
     /// </summary>
-    [Setting("Skip unreachable SQL instances", Group = "Backup", Order = 1,
-        Help = "On: a listed instance that isn't running or installed is skipped with a log line, not a failed backup. Off: it fails the backup. Empty the instance list to turn the SQL Server step off.")]
-    public bool BackupSqlSkipUnreachableInstances { get; set; } = true;
-
-    [Setting("SQL login timeout (seconds)", Group = "Backup", Order = 2,
-        Help = "How long sqlcmd waits for an instance to accept the login. A busy server needs more than sqlcmd's own 8 seconds.")]
-    public int BackupSqlLoginTimeoutSeconds { get; set; } = Services.SqlBackupService.DefaultLoginTimeoutSeconds;
+    [Setting("Azure SQL wake timeout (seconds)", Group = "Backup", Order = 1,
+        Help = "Each project's Azure SQL database (its Databases list) is exported to Databases\\<server>\\<db>.sql, schema and data. A paused serverless database is woken first; this is how long the wake may take.")]
+    public int BackupAzureSqlWakeTimeoutSeconds { get; set; } = Services.AzureSqlExportService.DefaultWakeTimeoutSeconds;
 
     [Setting("Upload databases to Azure", Group = "Backup", Order = 3,
         Help = "After the local backup, upload that night's Databases folder to the blob container with the signed-in Azure CLI (az, no keys).")]

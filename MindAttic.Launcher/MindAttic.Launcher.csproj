@@ -6,7 +6,7 @@
     <RootNamespace>MindAttic.Launcher</RootNamespace>
     <AssemblyName>MindAttic.Launcher</AssemblyName>
     <!-- Whole-number versioning: major-only bumps (1.0.0 → 2.0.0 → 3.0.0). Minor/patch stay 0. -->
-    <Version>16.0.0</Version>
+    <Version>17.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>M.ico</ApplicationIcon>
   </PropertyGroup>
@@ -28,6 +28,7 @@
 
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.SqlServer.SqlManagementObjects" Version="181.46.0" />
     <PackageReference Include="MindAttic.Log" Version="3.0.0" />
     <PackageReference Include="MindAttic.Vault" Version="9.0.0" />
     <PackageReference Include="MindAttic.Tickets" Version="6.0.0" />

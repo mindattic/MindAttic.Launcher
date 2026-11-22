@@ -9,10 +9,11 @@ namespace MindAttic.Launcher.Commands;
 
 /// <summary>
 /// Out-of-menu restore subcommand. Reads a dated folder produced by <c>backup</c> (or the
-/// interactive Backup menu) and restores AppData, every SQL Server .bak and every SQLite dump it
-/// finds. The counterpart Bob's <c>--unpack</c> doesn't have in Launcher today — recovery onto an
-/// already-cloned, already-running workspace, not a from-scratch bootstrap (see <c>bootstrap</c>
-/// for that).
+/// interactive Backup menu) and restores AppData and every SQLite dump it finds. The databases
+/// are on Azure SQL now (M.LNCH-T137; local SQL Server is retired, so there is no .bak and no
+/// local instance to restore into): their <c>.sql</c> exports are listed with how to apply one by
+/// hand, and never applied automatically, least of all to the live Azure database. Recovery onto an
+/// already-cloned, already-running workspace, not a from-scratch bootstrap (see <c>bootstrap</c>).
 /// </summary>
 [SuppressMessage("Performance", "CA1812", Justification = "Instantiated by Spectre.Console.Cli")]
 public sealed class RestoreCommand : Command<RestoreCommand.Settings>
@@ -22,41 +23,34 @@ public sealed class RestoreCommand : Command<RestoreCommand.Settings>
         [CommandOption("--from <FOLDER>")]
         [Description("Dated backup folder to restore from (as produced by 'backup' or the Backup menu).")]
         public string? From { get; init; }
-
-        [CommandOption("--server <SERVER>")]
-        [Description("SQL Server instance to restore every .bak into (defaults to localhost).")]
-        public string? Server { get; init; }
     }
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        return Run(settings.From, settings.Server, Deps.Live());
+        return Run(settings.From, Deps.Live());
     }
 
-    /// <summary>The restore services as delegates so tests never reach sqlcmd/sqlite3 or the real AppData.</summary>
+    /// <summary>The restore services as delegates so tests never reach sqlite3 or the real AppData.</summary>
     public sealed record Deps(
         string AppDataTarget,
         Func<string, AppDataBackupResult> RestoreAppDataZip,
-        Func<string, string, DatabaseRestoreResult> RestoreBak,
         Func<AppSettings> LoadSettings,
         Func<string, string, string, SqliteRestoreResult> RestoreDump)
     {
         public static Deps Live()
         {
             var appData = new AppDataBackupService();
-            var sql = new SqlRestoreService();
             var sqlite = new SqliteRestoreService();
             return new Deps(
                 appData.Source,
                 zip => appData.Restore(zip, appData.Source),
-                (server, bak) => sql.RestoreOne(server, bak),
                 () => new SettingsStore().Load(),
                 (project, dbFile, dump) => sqlite.RestoreOne(project, dbFile, dump));
         }
     }
 
     /// <summary>The exit code for a restore: 2 for a missing/blank --from, else 0 only if every part succeeded.</summary>
-    public static int Run(string? from, string? server, Deps d)
+    public static int Run(string? from, Deps d)
     {
         if (string.IsNullOrWhiteSpace(from) || !Directory.Exists(from))
         {
@@ -64,7 +58,7 @@ public sealed class RestoreCommand : Command<RestoreCommand.Settings>
             return 2;
         }
         var ok = RestoreAppData(from, d);
-        ok &= RestoreSqlDatabases(from, server ?? SqlBackupService.DefaultInstance, d);
+        ListAzureSqlExports(from);
         ok &= RestoreSqliteDatabases(from, d);
         return ok ? 0 : 1;
     }
@@ -88,33 +82,33 @@ public sealed class RestoreCommand : Command<RestoreCommand.Settings>
     }
 
     /// <summary>
-    /// Restores every .bak found anywhere under <c>{from}\Databases\</c> (excluding the SQLite
-    /// subfolder) into <paramref name="server"/>. One server for the whole run, same as Bob's own
-    /// single <c>-SqlServer</c> override — the per-server subfolder name
-    /// (<see cref="SqlBackupService.ResolveBackupFilePath"/>) is sanitized for the filesystem and
-    /// not always reversible (e.g. <c>(localdb)\MSSQLLocalDB</c>), so it's not used to resolve a
-    /// per-file server; pass <c>--server</c> for anything other than the default instance.
+    /// The Azure SQL exports in the folder (<c>Databases\&lt;server&gt;\&lt;db&gt;.sql</c>, everything under
+    /// <c>Databases</c> but the SQLite dumps), never applied: an export goes into an empty database the
+    /// person chooses, by hand. Also names any <c>.bak</c> left from before M.LNCH-T137, which needs a SQL Server
+    /// this workspace no longer has.
     /// </summary>
-    internal static bool RestoreSqlDatabases(string from, string server) => RestoreSqlDatabases(from, server, Deps.Live());
-
-    public static bool RestoreSqlDatabases(string from, string server, Deps d)
+    public static IReadOnlyList<string> FindAzureSqlExports(string from)
     {
-        var databasesRoot = Path.Combine(from, SqlBackupService.DatabasesSubfolder);
-        if (!Directory.Exists(databasesRoot)) return true;
+        var root = Path.Combine(from, AzureSqlExportService.DatabasesSubfolder);
+        if (!Directory.Exists(root)) return [];
+        var sqlite = Path.Combine(root, SqliteBackupService.SqliteSubfolder) + Path.DirectorySeparatorChar;
+        return Directory.GetFiles(root, "*.*", SearchOption.AllDirectories)
+            .Where(f => f.EndsWith(".sql", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase))
+            .Where(f => !f.StartsWith(sqlite, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
-        var baks = Directory.GetFiles(databasesRoot, "*.bak", SearchOption.AllDirectories);
-        if (baks.Length == 0) return true;
-
-        var ok = true;
-        foreach (var bak in baks)
-        {
-            var r = d.RestoreBak(server, bak);
-            ok &= r.Ok;
-            AnsiConsole.MarkupLine(r.Ok
-                ? $"[white]{Markup.Escape(r.Database)}@{Markup.Escape(r.Server)}:[/] [green]restored[/] ({Format(r.Elapsed)})"
-                : $"[white]{Markup.Escape(r.Database)}@{Markup.Escape(r.Server)}:[/] [red]FAILED (exit {r.ExitCode})[/] {Markup.Escape(r.Output)}");
-        }
-        return ok;
+    private static void ListAzureSqlExports(string from)
+    {
+        var files = FindAzureSqlExports(from);
+        if (files.Count == 0) return;
+        AnsiConsole.MarkupLine($"[white]Azure SQL:[/] [grey50]{files.Count} database export(s), not restored automatically:[/]");
+        foreach (var f in files)
+            AnsiConsole.MarkupLine(f.EndsWith(".bak", StringComparison.OrdinalIgnoreCase)
+                ? $"  [grey50]{Markup.Escape(f)} (a pre-Azure .bak; needs a SQL Server to RESTORE into)[/]"
+                : $"  [grey50]{Markup.Escape(f)}[/]");
+        AnsiConsole.MarkupLine("  [grey50]Apply one to an empty database of your choice: sqlcmd -S <server> -d <empty db> -G -i <file>. Never into the live Azure database.[/]");
     }
 
     /// <summary>
@@ -128,7 +122,7 @@ public sealed class RestoreCommand : Command<RestoreCommand.Settings>
 
     public static bool RestoreSqliteDatabases(string from, Deps d)
     {
-        var sqliteRoot = Path.Combine(from, SqlBackupService.DatabasesSubfolder, SqliteBackupService.SqliteSubfolder);
+        var sqliteRoot = Path.Combine(from, SqliteBackupService.DatabasesSubfolder, SqliteBackupService.SqliteSubfolder);
         if (!Directory.Exists(sqliteRoot)) return true;
 
         var settings = d.LoadSettings();

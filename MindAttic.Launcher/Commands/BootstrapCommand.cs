@@ -8,7 +8,9 @@ namespace MindAttic.Launcher.Commands;
 
 /// <summary>
 /// New-machine setup: install prerequisites and the AI agent CLIs, restore AppData, clone (or
-/// pull) every <c>wip</c>-tagged repo, start LocalDB, restore the databases. Launcher's answer to
+/// pull) every <c>wip</c>-tagged repo, restore the SQLite databases. (The SQL Server databases are on
+/// Azure SQL now, M.LNCH-T137: there's no LocalDB to install or start and no .bak to restore; the
+/// backup's Azure SQL .sql exports are listed, never applied.) Launcher's answer to
 /// Bob's <c>--unpack</c> — except this is recovery onto a machine that already has git, the .NET
 /// runtime, and this very exe (the one piece that can't be Launcher code; see <c>setup.ps1</c> at
 /// the repo root for that seed step). No self-elevation: <c>winget</c> raises its own UAC prompt
@@ -27,10 +29,6 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
         [Description(@"Dated backup folder to restore from (default: the newest one reachable under R:\Backup\MindAttic).")]
         public string? From { get; init; }
 
-        [CommandOption("--server <SERVER>")]
-        [Description(@"SQL Server instance to restore every .bak into (default: (localdb)\MSSQLLocalDB, which bootstrap installs and starts).")]
-        public string? Server { get; init; }
-
         [CommandOption("--skip-optional")]
         [Description("Don't prompt for optional dev tools (VS Code, Visual Studio, SSMS, Notepad++, Node, Claude desktop, Antigravity).")]
         public bool SkipOptional { get; init; }
@@ -41,7 +39,7 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
     /// repos because the GitHub token that finds the <c>wip</c>-tagged repos lives in AppData
     /// (<c>%APPDATA%\MindAttic\GitHub\tokens.json</c>), and so does the roster the SQLite restore
     /// matches dumps against; the databases come after the repos, whose folders the SQLite files
-    /// live in, and after LocalDB is running.
+    /// live in.
     /// </summary>
     public sealed record Phases(
         Func<bool> Prerequisites,
@@ -49,7 +47,6 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
         Func<bool> AiClis,
         Func<bool> RestoreAppData,
         Func<bool> Repos,
-        Func<bool> StartLocalDb,
         Func<bool> RestoreDatabases);
 
     /// <summary>Runs every phase in order — one failing never skips the rest — and reports whether all succeeded.</summary>
@@ -59,7 +56,7 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
         foreach (var phase in new[]
                  {
                      phases.Prerequisites, phases.OptionalTools, phases.AiClis, phases.RestoreAppData,
-                     phases.Repos, phases.StartLocalDb, phases.RestoreDatabases
+                     phases.Repos, phases.RestoreDatabases
                  })
             ok &= phase();
         return ok;
@@ -76,7 +73,6 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
         Func<string?> GetToken,
         Func<IReadOnlySet<string>?> FetchTagged,
         Func<string, bool> RestoreAppData,
-        Func<string, string, bool> RestoreSqlDatabases,
         Func<string, bool> RestoreSqliteDatabases,
         string BackupBase)
     {
@@ -87,7 +83,6 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
             () => GitHubCredentials.GetToken(),
             () => TopicRepoSync.FetchOrNull(),
             RestoreCommand.RestoreAppData,
-            RestoreCommand.RestoreSqlDatabases,
             RestoreCommand.RestoreSqliteDatabases,
             BackupService.DefaultBackupBase);
     }
@@ -105,7 +100,6 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
     {
         Directory.CreateDirectory(workspaceRoot);
 
-        var server = string.IsNullOrWhiteSpace(settings.Server) ? PrerequisiteService.DefaultLocalDbServer : settings.Server.Trim();
         var prereq = seams.Prerequisites;
         var from = settings.From ?? FindNewestBackupFolder(seams.BackupBase);
 
@@ -115,8 +109,7 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
             AiClis: () => { EnsureAiClis(prereq); return true; },
             RestoreAppData: () => RestoreAppData(from, seams.RestoreAppData),
             Repos: () => CloneRepos(workspaceRoot, seams.GetToken, seams.FetchTagged, seams.Cloner),
-            StartLocalDb: () => StartLocalDb(prereq, server),
-            RestoreDatabases: () => RestoreDatabases(from, server, seams.RestoreSqlDatabases, seams.RestoreSqliteDatabases)));
+            RestoreDatabases: () => RestoreDatabases(from, seams.RestoreSqliteDatabases)));
 
         return ok ? 0 : 1;
     }
@@ -216,30 +209,13 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
         return results.All(r => r.Ok);
     }
 
-    /// <summary>A fresh LocalDB install has no running instance; start (or create) the one restores target.</summary>
-    private static bool StartLocalDb(PrerequisiteService prereq, string server)
-    {
-        var instance = PrerequisiteService.LocalDbInstanceOf(server);
-        if (instance is null) return true;
-
-        AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine("[bold]LocalDB[/]");
-        var (ok, message) = prereq.EnsureLocalDbRunning(instance);
-        AnsiConsole.MarkupLine(ok
-            ? $"  [green]OK[/] {Markup.Escape(server)} {Markup.Escape(message)}"
-            : $"  [red]FAILED[/] {Markup.Escape(server)}: {Markup.Escape(message)}");
-        return ok;
-    }
-
-    private static bool RestoreDatabases(string? from, string server, Func<string, string, bool> restoreSql, Func<string, bool> restoreSqlite)
+    private static bool RestoreDatabases(string? from, Func<string, bool> restoreSqlite)
     {
         if (from is null || !Directory.Exists(from)) return true; // already reported by the AppData phase
 
         AnsiConsole.WriteLine();
-        AnsiConsole.MarkupLine($"[bold]Databases[/] [grey50](into {Markup.Escape(server)})[/]");
-        var ok = restoreSql(from, server);
-        ok &= restoreSqlite(from);
-        return ok;
+        AnsiConsole.MarkupLine("[bold]Databases[/] [grey50](SQLite; the SQL Server databases live on Azure SQL)[/]");
+        return restoreSqlite(from);
     }
 
     internal static string? FindNewestBackupFolder(string backupBase)

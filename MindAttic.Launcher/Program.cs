@@ -81,11 +81,22 @@ app.Configure(config =>
         .WithExample("commit")
         .WithExample("commit", "--project", "MindAttic.Vault", "--message", "Fix readme");
     config.AddCommand<BackupCommand>("backup")
-        .WithDescription("Non-interactive backup (files, AppData, SQL Server, SQLite) — what a scheduled task calls.")
+        .WithDescription("Non-interactive backup (files, AppData, Azure SQL to .sql, SQLite) — what a scheduled task calls.")
         .WithExample("backup")
         .WithExample("backup", "--keep", "30");
+    config.AddBranch("azure", azure =>
+    {
+        azure.SetDescription("Azure: kickstart (wake) web apps and their databases, export an Azure SQL database to .sql.");
+        azure.AddCommand<AzureKickstartCommand>("kickstart")
+            .WithDescription("List every Azure web app and its database's status, or wake one app (or 'all') and print its URL.")
+            .WithExample("azure", "kickstart")
+            .WithExample("azure", "kickstart", "gadfly");
+        azure.AddCommand<AzureExportCommand>("export")
+            .WithDescription("Wake and export Azure SQL databases to <folder>\\Databases\\<server>\\<db>.sql (schema and data), as the backup does.")
+            .WithExample("azure", "export", "TutorAuth", "--to", @"R:\Temp\export");
+    });
     config.AddCommand<RestoreCommand>("restore")
-        .WithDescription("Restore AppData, SQL Server and SQLite databases from a dated backup folder.")
+        .WithDescription("Restore AppData and SQLite databases from a dated backup folder (Azure SQL .sql exports are listed, never applied).")
         .WithExample("restore", "--from", @"R:\Backup\MindAttic\2026-05-23");
     config.AddCommand<BootstrapCommand>("bootstrap")
         .WithDescription("New-machine setup: install prerequisites, clone every tagged repo, restore the latest reachable backup.")

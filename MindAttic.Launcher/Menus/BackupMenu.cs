@@ -5,10 +5,10 @@ using Spectre.Console;
 namespace MindAttic.Launcher.Menus;
 
 public sealed class BackupMenu(
-    BackupService backup, SettingsStore store, SqlBackupService sql,
+    BackupService backup, SettingsStore store, KickstartService kickstart,
     SqliteBackupService sqlite, AppDataBackupService appData, IReadOnlySet<string>? tagged = null)
 {
-    public BackupMenu() : this(new BackupService(), new SettingsStore(), new SqlBackupService(), new SqliteBackupService(), new AppDataBackupService()) { }
+    public BackupMenu() : this(new BackupService(), new SettingsStore(), new KickstartService(), new SqliteBackupService(), new AppDataBackupService()) { }
 
     public void Run()
     {
@@ -31,30 +31,20 @@ public sealed class BackupMenu(
         // A settings read failure must not block the file backup — degrade to
         // "no databases" and warn, rather than aborting the whole backup because
         // the roster couldn't be loaded.
-        IReadOnlyList<BackupTarget> dbTargets;
+        IReadOnlyList<string> dbTargets = [];
         IReadOnlyList<SqliteBackupTarget> sqliteTargets;
+        var wakeTimeout = AzureSqlExportService.DefaultWakeTimeoutSeconds;
         try
         {
             var settings = store.Load();
-            dbTargets = SqlBackupService.CollectTargets(settings, tagged);
+            wakeTimeout = settings.BackupAzureSqlWakeTimeoutSeconds;
             sqliteTargets = SqliteBackupService.CollectTargets(settings, tagged);
-
-            // Round out the roster with whatever's actually on each configured instance
-            // (M.LNCH-T21, M.LNCH-T128: localhost as well as LocalDB by default): databases
-            // are rarely added to a project's roster entry, so roster-only would silently
-            // skip them. An instance that can't be read is named rather than dropped quietly.
-            foreach (var instance in SqlBackupService.ResolveInstances(settings.BackupSqlInstances))
-            {
-                var found = sql.DiscoverDatabases(instance);
-                if (found.Ok)
-                    dbTargets = SqlBackupService.Merge(dbTargets, found.Targets);
-                else
-                    AnsiConsole.MarkupLine($"  [yellow]Could not list databases on {Markup.Escape(instance)}: {Markup.Escape(found.Output)}[/]");
-            }
+            // M.LNCH-T137: the databases are on Azure SQL now (local SQL Server is retired). Offer every Azure
+            // database, the ones the roster's projects list ticked, and export the chosen ones to .sql.
+            dbTargets = ChooseAzureDatabases(settings);
         }
         catch (Exception ex)
         {
-            dbTargets = [];
             sqliteTargets = [];
             AnsiConsole.MarkupLine($"  [yellow]Could not read project databases: {Markup.Escape(ex.Message)}[/]");
             AnsiConsole.MarkupLine("  [grey50]Continuing with the file backup only.[/]");
@@ -67,9 +57,9 @@ public sealed class BackupMenu(
         if (dbTargets.Count > 0)
         {
             AnsiConsole.WriteLine();
-            AnsiConsole.MarkupLine($"    [yellow]SQL Server databases ({dbTargets.Count}):[/]");
+            AnsiConsole.MarkupLine($"    [yellow]Azure SQL databases, exported to .sql ({dbTargets.Count}):[/]");
             foreach (var t in dbTargets)
-                AnsiConsole.MarkupLine($"      [grey50]{Markup.Escape(t.Database)} @ {Markup.Escape(t.Server)}[/]");
+                AnsiConsole.MarkupLine($"      [grey50]{Markup.Escape(t)}[/]");
         }
         if (sqliteTargets.Count > 0)
         {
@@ -121,19 +111,19 @@ public sealed class BackupMenu(
         // Database backups run regardless of the file outcome — they write into
         // the same dated folder, and a file-copy hiccup shouldn't skip the SQL
         // snapshots (or vice-versa).
-        var dbResults = new List<DatabaseBackupResult>();
+        var dbResults = new List<AzureSqlExportResult>();
         string? dbError = null;
         if (dbTargets.Count > 0)
         {
             AnsiConsole.Status()
                 .Spinner(Spinner.Known.Dots)
-                .Start("  Backing up databases...", ctx =>
+                .Start("  Exporting Azure SQL databases...", ctx =>
                 {
                     try
                     {
-                        dbResults = sql.Backup(
-                            dbTargets, target,
-                            onDone: r => ctx.Status($"  Backing up databases... [grey50]{Markup.Escape(r.Database)}[/]"))
+                        dbResults = new AzureSqlExportService(kickstart, null) { WakeTimeoutSeconds = wakeTimeout }
+                            .Export(dbTargets, target,
+                                progress: m => ctx.Status($"  [grey50]{Markup.Escape(m)}[/]"))
                             .ToList();
                     }
                     catch (Exception ex)
@@ -218,24 +208,61 @@ public sealed class BackupMenu(
         }
     }
 
-    private static void ReportDatabaseResults(IReadOnlyList<DatabaseBackupResult> results)
+    /// <summary>
+    /// Lists every Azure SQL database (kickstart.ps1 -ListDatabases, read-only) and lets the user tick which to
+    /// export, the roster's own databases ticked to start with. No az, or nothing ticked, means none.
+    /// </summary>
+    private IReadOnlyList<string> ChooseAzureDatabases(Models.AppSettings settings)
+    {
+        Screen.Working("Listing Azure SQL databases…");
+        var (all, error) = kickstart.ListDatabases();
+        Screen.Header("Backup");
+        if (all is null)
+        {
+            AnsiConsole.MarkupLine($"  [yellow]Could not list the Azure SQL databases: {Markup.Escape(error ?? "")}[/]");
+            AnsiConsole.MarkupLine("  [grey50]Is az signed in (az login)? Continuing without database exports.[/]");
+            AnsiConsole.WriteLine();
+            return [];
+        }
+        if (all.Count == 0) return [];
+
+        var listed = new HashSet<string>(AzureSqlExportService.CollectDatabaseNames(settings, tagged), StringComparer.OrdinalIgnoreCase);
+        var prompt = new MultiSelectionPrompt<KickstartDatabase>()
+            .Title("  Export which [yellow]Azure SQL databases[/] to .sql (schema and data)? A paused one is woken first.")
+            .NotRequired()
+            .PageSize(Math.Max(5, Math.Min(20, all.Count + 1)))
+            .InstructionsText("  [grey50](space to tick, enter to go on; the roster's own databases start ticked)[/]")
+            .UseConverter(d =>
+            {
+                var project = AzureSqlExportService.ProjectFor(d.Name, settings);
+                return $"{Markup.Escape(d.Name)} [grey50]{Markup.Escape(d.Server ?? "")} · {Markup.Escape(d.Status ?? "")}{(project is null ? "" : " · " + Markup.Escape(project))}[/]";
+            })
+            .AddChoices(all);
+        foreach (var d in all.Where(d => listed.Contains(d.Name))) prompt.Select(d);
+
+        var chosen = AnsiConsole.Prompt(prompt);
+        Screen.Header("Backup");
+        return chosen.Select(d => d.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    private static void ReportDatabaseResults(IReadOnlyList<AzureSqlExportResult> results)
     {
         if (results.Count == 0) return;
 
         AnsiConsole.WriteLine();
         var okCount = results.Count(r => r.Ok);
-        AnsiConsole.MarkupLine($"  [yellow]Databases: {okCount}/{results.Count} backed up[/]");
+        AnsiConsole.MarkupLine($"  [yellow]Azure SQL databases: {okCount}/{results.Count} exported[/]");
         foreach (var r in results)
         {
             if (r.Ok)
             {
                 AnsiConsole.MarkupLine(
-                    $"    [green]OK[/] [grey50]{Markup.Escape(r.Database)} @ {Markup.Escape(r.Server)} ({Format(r.Elapsed)}) -> {Markup.Escape(r.BackupFile)}[/]");
+                    $"    [green]OK[/] [grey50]{Markup.Escape(r.Database)} @ {Markup.Escape(r.Server)} ({r.Tables} tables, {r.InsertStatements:n0} rows, {FormatBytes(r.Bytes)}, {Format(r.Elapsed)}) -> {Markup.Escape(r.ExportFile)}[/]");
             }
             else
             {
                 AnsiConsole.MarkupLine(
-                    $"    [red]FAILED {Markup.Escape(r.Database)} @ {Markup.Escape(r.Server)} (sqlcmd exit {r.ExitCode})[/]");
+                    $"    [red]FAILED {Markup.Escape(r.Database)} @ {Markup.Escape(r.Server)}[/]");
                 foreach (var line in r.Output.Split('\n'))
                     if (!string.IsNullOrWhiteSpace(line))
                         AnsiConsole.MarkupLine($"      [grey50]{Markup.Escape(line.TrimEnd())}[/]");

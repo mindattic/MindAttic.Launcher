@@ -25,7 +25,7 @@ public sealed record AiCliSpec(string Name, string Command, string? NpmPackage, 
 /// -is-an-exec'd-process ethos. By the time <c>bootstrap</c> runs, Launcher itself already proves
 /// git and the .NET runtime are present (the seed script, <c>setup.ps1</c>, handles that one
 /// chicken-and-egg step), so this only covers what Bob calls its own hard requirements beyond
-/// that — <c>sqlcmd</c> and SQL Server LocalDB (which it also creates/starts) — the AI agent CLIs
+/// that — the Azure CLI and <c>sqlcmd</c> (no LocalDB since local SQL Server was retired, M.LNCH-T137) — the AI agent CLIs
 /// the tabs run, plus the same optional dev tools Bob offers.
 /// No offline installer cache: that existed only to support the no-network bug-out scenario,
 /// which no longer exists now that every repo lives on GitHub.
@@ -35,17 +35,15 @@ public sealed class PrerequisiteService
     public delegate bool CommandExistsChecker(string command);
     public delegate (int ExitCode, string Output) ProcessRunner(string executable, IReadOnlyList<string> args, CancellationToken ct);
 
-    /// <summary>The LocalDB instance bootstrap restores into unless told otherwise (Bob's <c>-SqlServer</c> default).</summary>
-    public const string DefaultLocalDbInstance = "MSSQLLocalDB";
-
-    /// <summary>Server name for <see cref="DefaultLocalDbInstance"/>, as sqlcmd addresses it.</summary>
-    public const string DefaultLocalDbServer = @"(localdb)\" + DefaultLocalDbInstance;
-
-    /// <summary>(command on PATH, winget ids tried in order).</summary>
+    /// <summary>
+    /// (command on PATH, winget ids tried in order). The databases are on Azure SQL (M.LNCH-T137): the Azure CLI
+    /// signs the backup's exports and kickstart in, and sqlcmd applies an exported .sql by hand. LocalDB is gone
+    /// with local SQL Server.
+    /// </summary>
     public static readonly IReadOnlyList<(string Command, string[] WingetIds)> HardRequirements =
     [
+        ("az", ["Microsoft.AzureCLI"]),
         ("sqlcmd", ["Microsoft.sqlcmd"]),
-        ("sqllocaldb", ["Microsoft.SQLServer.2022.LocalDB", "Microsoft.SQLServer.2019.LocalDB"]),
     ];
 
     public static readonly IReadOnlyList<OptionalToolSpec> OptionalTools =
@@ -140,7 +138,7 @@ public sealed class PrerequisiteService
     /// <summary>
     /// Re-reads PATH from the registry into this process, as Bob's <c>Update-SessionPath</c> does after
     /// every install: winget changes the machine/user PATH, not ours, so without this a tool it just
-    /// installed (sqlcmd, sqllocaldb, npm) isn't found by the very next step.
+    /// installed (az, sqlcmd, npm) isn't found by the very next step.
     /// </summary>
     public static void RefreshProcessPath()
     {
@@ -252,43 +250,6 @@ public sealed class PrerequisiteService
         return exists(cli.Command) || error is null
             ? new PrerequisiteCheckResult(cli.Command, Present: true, Installed: true, null)
             : new PrerequisiteCheckResult(cli.Command, Present: false, Installed: false, $"'{cli.Command}' not installed: {error}");
-    }
-
-    /// <summary>
-    /// The LocalDB instance name in a <c>(localdb)\Instance</c> server name, or null for any other server.
-    /// </summary>
-    public static string? LocalDbInstanceOf(string? server)
-    {
-        const string prefix = @"(localdb)\";
-        if (server is null || !server.Trim().StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) return null;
-        var instance = server.Trim()[prefix.Length..].Trim();
-        return instance.Length == 0 ? null : instance;
-    }
-
-    /// <summary>
-    /// Starts a LocalDB instance, creating it first when it doesn't exist yet — Bob's
-    /// <c>Start-LocalDb</c>. A fresh LocalDB install has no instance running, so without this every
-    /// <c>.bak</c> restore into <c>(localdb)\MSSQLLocalDB</c> fails to connect.
-    /// </summary>
-    public (bool Ok, string Message) EnsureLocalDbRunning(string instance, CancellationToken ct = default)
-    {
-        try { return StartOrCreateLocalDb(instance, ct); }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            return (false, $"couldn't run sqllocaldb: {ex.Message}");
-        }
-    }
-
-    private (bool Ok, string Message) StartOrCreateLocalDb(string instance, CancellationToken ct)
-    {
-        var (startCode, startOut) = run("sqllocaldb", ["start", instance], ct);
-        if (startCode == 0) return (true, "running");
-
-        var (createCode, createOut) = run("sqllocaldb", ["create", instance, "-s"], ct);
-        if (createCode == 0) return (true, "created and started");
-
-        var detail = string.Join("\n", startOut, createOut).Trim();
-        return (false, detail.Length == 0 ? $"sqllocaldb couldn't start or create '{instance}'" : detail);
     }
 
     private static bool DefaultCommandExists(string command)
