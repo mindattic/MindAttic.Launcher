@@ -38,6 +38,10 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
         [Description("Override the project's configured agent provider.")]
         public string? Provider { get; init; }
 
+        [CommandOption("--model <ID>")]
+        [Description("Run the provider's CLI on this model for this session only: replaces the --model/-m in its configured command (or adds one) without changing settings.json. A restart-resume keeps it.")]
+        public string? Model { get; init; }
+
         [CommandOption("--prompt <PROMPT>")]
         [Description("Seed the agent's first turn with this text (e.g. /status). Pre-fills the input; the CLI does not auto-submit.")]
         public string? Prompt { get; init; }
@@ -90,7 +94,7 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
 
         var title = ResolveTitle(settings.Title, settings.Name, workingDir);
 
-        var command = ResolveCommand(provider);
+        var command = ResolveCommand(provider, settings.Model);
         if (command.Error is not null)
         {
             System.Console.Error.WriteLine(command.Error);
@@ -360,10 +364,13 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
 
     public readonly record struct CommandResult(string[]? Parts, string? Error, int ExitCode);
 
-    /// <summary>Splits the provider's RunCommand into argv; an empty one is exit 2.</summary>
-    public static CommandResult ResolveCommand(AgentProvider provider)
+    /// <summary>Splits the provider's RunCommand into argv; an empty one is exit 2. A non-blank
+    /// <paramref name="model"/> (--model) replaces the RunCommand's own model flag, or is added, for this
+    /// session only (<see cref="ProviderModel.Set"/>); settings.json is left as it is.</summary>
+    public static CommandResult ResolveCommand(AgentProvider provider, string? model = null)
     {
-        var parts = CommandLineParser.Split(provider.RunCommand);
+        var runCommand = string.IsNullOrWhiteSpace(model) ? provider.RunCommand : ProviderModel.Set(provider.RunCommand, model);
+        var parts = CommandLineParser.Split(runCommand);
         return parts.Length == 0
             ? new(null, $"Provider {provider.Key} has an empty RunCommand.", 2)
             : new(parts, null, 0);
