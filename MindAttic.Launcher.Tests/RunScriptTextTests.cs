@@ -19,6 +19,7 @@ public sealed class RunScriptTextTests
     }
 
     [TestCase("run.ps1")]
+    [TestCase("run.bat")]
     [TestCase("README.md")]
     public void Has_no_bare_carriage_return(string file)
     {
@@ -27,10 +28,11 @@ public sealed class RunScriptTextTests
         Assert.That(bare, Is.Empty, $"{file} has a raw CR not ending a line (a '\\r' turned into a control character)");
     }
 
+    /// <summary>M.LNCH-T145: run.bat is the shared Write-RunBat one, checked in beside run.ps1 and pointing at it by %~dp0.</summary>
     [Test]
-    public void Generated_run_bat_points_at_the_repos_run_ps1()
+    public void Run_bat_points_at_the_repos_run_ps1()
     {
-        var text = File.ReadAllText(Path.Combine(RepoRoot(), "run.ps1"));
-        Assert.That(text, Does.Contain("set \"RUN_PS1=$repo\\run.ps1\""));
+        var text = File.ReadAllText(Path.Combine(RepoRoot(), "run.bat"));
+        Assert.That(text, Does.Contain("set \"RUN_PS1=%~dp0run.ps1\""));
     }
 }

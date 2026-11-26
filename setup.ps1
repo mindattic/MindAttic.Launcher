@@ -26,7 +26,8 @@
         real settings have been created yet at
         %APPDATA%\MindAttic\MindAttic.Launcher\settings.json - an existing
         install is never touched).
-      - Runs run.ps1 -Force to publish to C:\Apps\MindAttic.Launcher.
+      - Runs run.ps1 -Redeploy to publish Debug and Release to
+        R:\MindAttic\Apps\MindAttic.Launcher\{Debug,Release} (M.LNCH-T145).
       - If a GitHub token was given, runs 'adopt-repos' to save it and tag
         every repo it can see as 'wip'.
       - Creates the Desktop shortcut, if asked for.
@@ -51,7 +52,7 @@ $ErrorActionPreference = 'Stop'
 $repo      = $PSScriptRoot
 $deployPs1 = Join-Path $repo 'run.ps1'
 $slnx      = Join-Path $repo 'MindAttic.Launcher.slnx'
-$deployDir = 'C:\Apps\MindAttic.Launcher'
+$deployDir = 'R:\MindAttic\Apps\MindAttic.Launcher\Release'
 $exeName   = 'MindAttic.Launcher.exe'
 
 function Write-Step([string]$text) { Write-Host "`n== $text ==" -ForegroundColor Cyan }
@@ -260,14 +261,14 @@ else {
 
 # ── Deploy ───────────────────────────────────────────────────────────────────
 Write-Step "Building and deploying"
-& $deployPs1 -Force
-if ($LASTEXITCODE -ne 0) {
+& $deployPs1 -Redeploy
+if (-not $? -or $LASTEXITCODE -ne 0) {
     Write-Host "`nDeploy failed - fix the build errors above, then re-run setup.ps1." -ForegroundColor Red
     exit 1
 }
 
 $exe = Join-Path $deployDir $exeName
-$bat = Join-Path $deployDir 'run.bat'
+$bat = Join-Path $repo 'run.bat'
 
 # ── Adopt repos as 'wip' (only if a GitHub token was given) ─────────────────
 if ($githubToken) {
