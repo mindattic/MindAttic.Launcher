@@ -123,7 +123,8 @@ public class LampSettingsTests
     public void ManifestShowsCollectionsWithTheirFieldsAndHidesExtensionData()
     {
         var m = SettingsManifestBuilder.Build<AppSettings>();
-        Assert.That(m.Fields.Select(f => f.Property), Is.EquivalentTo(new[] { "windowsTerminalSettingsPath", "agentProviders", "projects", "discoveryIgnore" }));
+        Assert.That(m.Fields.Select(f => f.Property), Is.EquivalentTo(new[] { "windowsTerminalSettingsPath", "agentProviders", "projects", "discoveryIgnore",
+            "backupAzureSqlWakeTimeoutSeconds", "backupUploadEnabled", "backupUploadStorageAccount", "backupUploadContainer", "backupUploadKeepNights", "backupUploadTimeoutHours", "backupUploadProgressMinutes" }));
         var projects = m.Fields.Single(f => f.Property == "projects");
         Assert.That(projects.Kind, Is.EqualTo(SettingKind.Collection));
         Assert.That(projects.Fields!.Select(f => f.Property), Does.Contain("tabAlias").And.Contain("colorScheme").And.Not.Contain("extra"));
