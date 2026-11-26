@@ -16,8 +16,6 @@
       - PostBuild writes repo.path beside each exe (the deployed exe has no repo above it to walk up to, so
         ExePath reads it to find this script, the workspace root and git), then runs the exe with
         --write-settings-manifest so MindAttic Vault shows this build's settings (LAMP step 7, M.LNCH-T102).
-      - VirtualDesktopAccessor.dll and its LICENSE are csproj Content items, so dotnet publish puts them beside
-        the exe in both configs; nothing extra to copy.
 
     A Redeploy stops only what runs from the R:\ folder it replaces. Copies running from the old
     C:\Apps\MindAttic.Launcher (the dashboard's per-tab `host ...` processes, the desktop shortcut) are left alone.

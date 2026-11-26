@@ -6,7 +6,7 @@
     <RootNamespace>MindAttic.Launcher</RootNamespace>
     <AssemblyName>MindAttic.Launcher</AssemblyName>
     <!-- Whole-number versioning: major-only bumps (1.0.0 → 2.0.0 → 3.0.0). Minor/patch stay 0. -->
-    <Version>29.0.0</Version>
+    <Version>31.0.0</Version>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <ApplicationIcon>M.ico</ApplicationIcon>
   </PropertyGroup>
@@ -14,16 +14,6 @@
   <ItemGroup>
     <Content Include="M.ico" />
     <InternalsVisibleTo Include="MindAttic.Launcher.Tests" />
-    <!-- Ciantic/VirtualDesktopAccessor (MIT, https://github.com/Ciantic/VirtualDesktopAccessor), vendored prebuilt
-         x64 DLL — DesktopPinWatcher's own process boundary against it, see M.LNCH-T111. The source file lives
-         under Native\ for tidiness, but DllImport("VirtualDesktopAccessor.dll") needs it flat next to the exe
-         (the Windows loader's own search path), hence the Link overriding the copied-to path. -->
-    <Content Include="Native\VirtualDesktopAccessor.dll" Link="VirtualDesktopAccessor.dll">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="Native\VirtualDesktopAccessor.LICENSE.txt" Link="VirtualDesktopAccessor.LICENSE.txt">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
   </ItemGroup>
 
 
