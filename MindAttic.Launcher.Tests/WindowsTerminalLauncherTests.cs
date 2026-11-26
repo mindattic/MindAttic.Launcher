@@ -211,8 +211,9 @@ public sealed class WindowsTerminalLauncherTests
                 launchWindowsTerminal: t => launched = t,
                 startInTermHost: _ => false);
 
-            // BuildCmdTab/BuildPowerShellTab (OpenElevated's callers) never set IsAgentHost.
-            wt.Open(wt.BuildCmdTab(@"D:\Projects\MindAttic"));
+            // A plain tab that is neither agent-host, menu nor elevated (BuildCmdTab/BuildPowerShellTab are elevated hosts
+            // since M.LNCH-T125 and do use the pipe).
+            wt.Open(new WindowsTerminalLauncher.Tab { Command = new[] { "cmd.exe" } });
 
             Assert.That(launched, Is.Not.Null);
         });
