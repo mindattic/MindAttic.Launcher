@@ -99,6 +99,31 @@ public sealed class GitHubTopicRepos(HttpClient? http = null)
     }
 
     /// <summary>
+    /// The repo's current <c>owner/repo</c> full name in GitHub's casing: a renamed repo's old name
+    /// redirects, so the response carries the new one. Null when the repo can't be read (gone, no
+    /// access, network trouble) — callers just leave the project alone.
+    /// </summary>
+    public async Task<string?> ResolveFullNameAsync(string token, string fullName, CancellationToken ct = default)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"repos/{fullName}");
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+
+            using var response = await http.SendAsync(request, ct).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+
+            await using var stream = await response.Content.ReadAsStreamAsync(ct).ConfigureAwait(false);
+            using var doc = await JsonDocument.ParseAsync(stream, cancellationToken: ct).ConfigureAwait(false);
+            return doc.RootElement.TryGetProperty("full_name", out var el) ? el.GetString() : null;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException && !ct.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Onboarding helper: adds <paramref name="topic"/> to every non-archived
     /// repo the token can see that doesn't already carry it, so a brand-new
     /// user's roster populates on the very first launch instead of requiring

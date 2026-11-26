@@ -17,6 +17,22 @@ public static class TopicRepoSync
     public const string Topic = "wip";
 
     /// <summary>
+    /// Heals the RepoUrl (and local origin) of projects whose GitHub repo was renamed, so the tagged
+    /// set can match them again. Best-effort: no token or an unreadable repo leaves a project as is.
+    /// </summary>
+    public static void HealRenamed(SettingsStore store, GitService git, IReadOnlySet<string> tagged, TokenStore? tokenStore = null, GitHubTopicRepos? client = null)
+    {
+        var token = (tokenStore ?? GitHubCredentials.DefaultStore).Get(GitHubCredentials.TokenName);
+        if (string.IsNullOrWhiteSpace(token)) return;
+
+        var repos = client ?? new GitHubTopicRepos();
+        var healed = RepoUrlBackfill.HealRenamed(store, tagged,
+            full => repos.ResolveFullNameAsync(token, full).GetAwaiter().GetResult());
+        foreach (var (path, url) in healed)
+            git.SetRemoteUrl(path, url);
+    }
+
+    /// <summary>
     /// Null means "don't filter": no GitHub token is configured yet, or the
     /// fetch failed. Either way the roster degrades to unfiltered rather than
     /// silently emptying out — a network hiccup prints a notice instead of

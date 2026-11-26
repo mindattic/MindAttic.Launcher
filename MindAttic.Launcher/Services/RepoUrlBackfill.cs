@@ -32,4 +32,33 @@ public static class RepoUrlBackfill
                     p.RepoUrl = url;
         });
     }
+
+    /// <summary>
+    /// A repo renamed on GitHub keeps its old RepoUrl (and local origin), so
+    /// <see cref="GitHubRepoRef.Parse"/> never matches the tagged set under the new name. For each
+    /// project whose RepoUrl is parseable but not in <paramref name="tagged"/>, asks
+    /// <paramref name="resolveCurrentFullName"/> (GitHub redirects a renamed repo) for the current
+    /// <c>owner/repo</c>; when that one is tagged, rewrites RepoUrl to it. Returns the healed
+    /// projects as (path, new url) so the caller can also repoint the local origin remote.
+    /// </summary>
+    public static IReadOnlyList<(string Path, string Url)> HealRenamed(
+        SettingsStore store, IReadOnlySet<string> tagged, Func<string, string?> resolveCurrentFullName)
+    {
+        var healed = new Dictionary<string, (string Path, string Url)>(StringComparer.OrdinalIgnoreCase);
+        foreach (var p in store.Load().Projects ?? [])
+        {
+            if (GitHubRepoRef.Parse(p.RepoUrl) is not { } full || tagged.Contains(full)) continue;
+            if (resolveCurrentFullName(full)?.ToLowerInvariant() is { } current && current != full && tagged.Contains(current))
+                healed[p.Name] = (p.Path, $"https://github.com/{current}.git");
+        }
+        if (healed.Count == 0) return [];
+
+        store.Update(s =>
+        {
+            foreach (var p in s.Projects ?? [])
+                if (healed.TryGetValue(p.Name, out var h))
+                    p.RepoUrl = h.Url;
+        });
+        return [.. healed.Values];
+    }
 }

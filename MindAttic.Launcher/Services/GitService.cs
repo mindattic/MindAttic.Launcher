@@ -170,6 +170,10 @@ public sealed class GitService
         return string.IsNullOrWhiteSpace(url) ? null : url;
     }
 
+    /// <summary>Points the repo's <c>origin</c> remote at <paramref name="url"/>; false when git refuses.</summary>
+    public bool SetRemoteUrl(string repoPath, string url) =>
+        Directory.Exists(repoPath) && Run(repoPath, DefaultTimeout, "remote", "set-url", "origin", url).code == 0;
+
     public (bool ok, string? message) Pull(string repoPath)
     {
         // Mirror Status()/Commit()'s pre-checks so the caller sees the same

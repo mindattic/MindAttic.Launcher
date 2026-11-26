@@ -97,6 +97,11 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
         // everything rather than going blank.
         var tagged = TopicRepoSync.FetchOrNull();
 
+        // A repo renamed on GitHub still carries its old RepoUrl, which never matches the tagged set
+        // under the new name; resolve the current name (GitHub redirects) and heal settings + origin.
+        if (tagged is not null)
+            TopicRepoSync.HealRenamed(store, git, tagged);
+
         var commit   = new CommitMenu(store, git, tagged);
         var open     = new OpenProjectMenu(store, providers, wt, tagged);
         var kickstart = new KickstartService();
