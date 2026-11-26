@@ -18,6 +18,8 @@ namespace MindAttic.Launcher.Commands;
 [SuppressMessage("Performance", "CA1812", Justification = "Instantiated by Spectre.Console.Cli")]
 public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
 {
+    public const string AgentIdVariable = "MINDATTIC_AGENT_ID";
+
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--name <NAME>")]
@@ -47,6 +49,10 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
         [CommandOption("--account <EMAIL>")]
         [Description("Run a Claude tab's CLI under this signed-in login (a ~/.claude-accounts/<email> folder). Skips the account question; an email that isn't a signed-in per-CLI login is an error.")]
         public string? Account { get; init; }
+
+        [CommandOption("--agent <ID>")]
+        [Description("Stable agent id to carry in the CLI's environment (MINDATTIC_AGENT_ID). Windows Terminal tabs don't inherit the Orchestrator's environment, so the Orchestrator passes it here.")]
+        public string? Agent { get; init; }
 
         [CommandOption("--resume <SESSION>")]
         [Description("Start a Claude tab by resuming this conversation (claude --resume <SESSION>) instead of a fresh one; --prompt is ignored. Without --config-dir/--account it runs under the signed-in login whose folder holds the session.")]
@@ -197,6 +203,7 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
             // A login folder that is the Vault API key's own identity (M.ORCH-T906) bills the key whatever the mode.
             ProviderCredentials.Apply(psi, provider.Key, claudeBilling: isClaude ? claudeBilling ?? ClaudeBillingMode.OfLogin(claudeConfigDir) : null);
             if (isClaude) ClaudeLogin.Apply(psi, claudeConfigDir);
+            if (!string.IsNullOrWhiteSpace(settings.Agent)) psi.Environment[AgentIdVariable] = settings.Agent.Trim();
             return psi;
         }
 
