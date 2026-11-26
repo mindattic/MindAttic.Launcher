@@ -112,6 +112,76 @@ public class LampSettingsTests
     }
 
     [Test]
+    public void Setting_BackupAzureSqlWakeTimeoutSeconds_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupAzureSqlWakeTimeoutSeconds": 123 }""");
+        var store = Store();
+        Assert.That(store.Load().BackupAzureSqlWakeTimeoutSeconds, Is.EqualTo(123));
+        store.Update(s => s.BackupAzureSqlWakeTimeoutSeconds = 45);
+        Assert.That(store.Load().BackupAzureSqlWakeTimeoutSeconds, Is.EqualTo(45));
+    }
+
+    [Test]
+    public void Setting_BackupUploadEnabled_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupUploadEnabled": false }""");
+        var store = Store();
+        Assert.That(store.Load().BackupUploadEnabled, Is.False);
+        store.Update(s => s.BackupUploadEnabled = true);
+        Assert.That(store.Load().BackupUploadEnabled, Is.True);
+    }
+
+    [Test]
+    public void Setting_BackupUploadStorageAccount_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupUploadStorageAccount": "acct1" }""");
+        var store = Store();
+        Assert.That(store.Load().BackupUploadStorageAccount, Is.EqualTo("acct1"));
+        store.Update(s => s.BackupUploadStorageAccount = "acct2");
+        Assert.That(store.Load().BackupUploadStorageAccount, Is.EqualTo("acct2"));
+    }
+
+    [Test]
+    public void Setting_BackupUploadContainer_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupUploadContainer": "box1" }""");
+        var store = Store();
+        Assert.That(store.Load().BackupUploadContainer, Is.EqualTo("box1"));
+        store.Update(s => s.BackupUploadContainer = "box2");
+        Assert.That(store.Load().BackupUploadContainer, Is.EqualTo("box2"));
+    }
+
+    [Test]
+    public void Setting_BackupUploadKeepNights_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupUploadKeepNights": 9 }""");
+        var store = Store();
+        Assert.That(store.Load().BackupUploadKeepNights, Is.EqualTo(9));
+        store.Update(s => s.BackupUploadKeepNights = 3);
+        Assert.That(store.Load().BackupUploadKeepNights, Is.EqualTo(3));
+    }
+
+    [Test]
+    public void Setting_BackupUploadTimeoutHours_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupUploadTimeoutHours": 2.5 }""");
+        var store = Store();
+        Assert.That(store.Load().BackupUploadTimeoutHours, Is.EqualTo(2.5));
+        store.Update(s => s.BackupUploadTimeoutHours = 1.5);
+        Assert.That(store.Load().BackupUploadTimeoutHours, Is.EqualTo(1.5));
+    }
+
+    [Test]
+    public void Setting_BackupUploadProgressMinutes_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "backupUploadProgressMinutes": 7 }""");
+        var store = Store();
+        Assert.That(store.Load().BackupUploadProgressMinutes, Is.EqualTo(7));
+        store.Update(s => s.BackupUploadProgressMinutes = 11);
+        Assert.That(store.Load().BackupUploadProgressMinutes, Is.EqualTo(11));
+    }
+
+    [Test]
     public void EverySettingHasItsOwnTest()
     {
         var tested = GetType().GetMethods().Select(m => m.Name).Where(n => n.StartsWith("Setting_")).ToList();
