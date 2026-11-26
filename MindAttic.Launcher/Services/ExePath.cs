@@ -12,8 +12,8 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class ExePath
 {
-    /// <summary>Where the Launcher is deployed, alongside every other MindAttic app.</summary>
-    public const string DeployDir = @"C:\Apps\MindAttic.Launcher";
+    /// <summary>Where the Release (self-contained single-file) Launcher is deployed, under the shared R:\MindAttic\Apps root (M.LNCH-T145).</summary>
+    public const string DeployDir = @"R:\MindAttic\Apps\MindAttic.Launcher\Release";
 
     /// <summary>
     /// File run.ps1 writes next to the deployed exe, holding the source repo's

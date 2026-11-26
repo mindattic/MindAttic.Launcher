@@ -262,7 +262,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
     private static void RedeployInNewTab(WindowsTerminalLauncher wt, AccountScope? scope)
     {
         // We don't republish in-process: this menu usually runs from the deployed exe
-        // in C:\Apps\MindAttic.Launcher, which Windows locks while it runs. Instead
+        // in R:\MindAttic\Apps\MindAttic.Launcher\Release, which Windows locks while it runs. Instead
         // run run.ps1 -WaitPid in a fresh tab; it waits for THIS process to exit,
         // force-rebuilds, then runs the fresh exe (and refuses to launch a stale one
         // if the build fails). We return 0 right after, so this tab closes.
