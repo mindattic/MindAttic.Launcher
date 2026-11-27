@@ -22,7 +22,10 @@
 
     Callers from before the shared menu (removed with C:\Apps\MindAttic.Launcher, M.LNCH-T146):
       -WaitPid <pid>   the in-app Redeploy (MainMenuCommand): wait for that menu to exit, Redeploy, then run the
-                       fresh Release exe in this console with the pass-through arguments (e.g. --account x).
+                       fresh build in this console with the pass-through arguments (e.g. --account x). It runs from
+                       a per-build copy under R:\...\MindAttic.Launcher\Run\<build>, not straight from Release, so
+                       this restarted menu (and the tabs it opens) survive the next Redeploy's stop-and-swap of
+                       Release — the same idea as the Orchestrator's LauncherRunCopy (M.ORCH-T2285, M.LNCH-T149).
       no switches, output redirected (ExePath.EnsureFresh before opening a tab) or started by the old
                        C:\Apps\MindAttic.Launcher\run.bat: does nothing and exits 0, so neither blocks on the menu.
 
@@ -79,6 +82,70 @@ function Find-DeployLib {
 
 . (Find-DeployLib)
 
+function Get-DeployFingerprint {
+    # A short hash of every file under $Dir (relative path, length, write time) - mirrors
+    # MindAttic.Orchestrator's LauncherRunCopy.Fingerprint so the two agree on a build's name.
+    param([Parameter(Mandatory)][string]$Dir)
+    $root = (Resolve-Path -LiteralPath $Dir).ProviderPath.TrimEnd('\')
+    $files = [System.IO.Directory]::GetFiles($root, '*', [System.IO.SearchOption]::AllDirectories)
+    [System.Array]::Sort($files, [System.StringComparer]::OrdinalIgnoreCase)
+    $sb = [System.Text.StringBuilder]::new()
+    foreach ($file in $files) {
+        $info = Get-Item -LiteralPath $file
+        $rel = $file.Substring($root.Length + 1).ToLowerInvariant()
+        [void]$sb.Append($rel).Append('|').Append($info.Length).Append('|').Append($info.LastWriteTimeUtc.Ticks).Append("`n")
+    }
+    $sha256 = [System.Security.Cryptography.SHA256]::Create()
+    try { $hash = $sha256.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($sb.ToString())) }
+    finally { $sha256.Dispose() }
+    return (-join ($hash | ForEach-Object { $_.ToString('x2') })).Substring(0, 12)
+}
+
+function Resolve-LauncherRunCopy {
+    # The exe to actually run for a deployed $Exe: a snapshot of its deploy folder under
+    # <app>\Run\<build>, named by Get-DeployFingerprint, so a Redeploy's stop-and-swap of the deploy
+    # folder never touches the running copy. Reuses an existing snapshot of the same build; makes a
+    # fresh one otherwise. Falls back to $Exe itself on any failure (never blocks the restart on this).
+    param([Parameter(Mandatory)][string]$Exe)
+    try {
+        if (-not (Test-Path -LiteralPath $Exe -PathType Leaf)) { return $Exe }
+        $deployDir = Split-Path -Parent $Exe
+        $appDir = Split-Path -Parent $deployDir
+        $runRoot = Join-Path $appDir 'Run'
+        $exeName = Split-Path -Leaf $Exe
+        $writeTime = (Get-Item -LiteralPath $Exe).LastWriteTimeUtc
+        $fingerprint = Get-DeployFingerprint -Dir $deployDir
+        $name = '{0:yyyyMMdd-HHmmss}-{1}' -f $writeTime, $fingerprint
+        $targetDir = Join-Path $runRoot $name
+        $targetExe = Join-Path $targetDir $exeName
+        if (Test-Path -LiteralPath $targetExe -PathType Leaf) {
+            [System.IO.Directory]::SetLastWriteTimeUtc($targetDir, [DateTime]::UtcNow)
+            return $targetExe
+        }
+        New-Item -ItemType Directory -Force -Path $runRoot | Out-Null
+        $staging = Join-Path $runRoot ".$name.$([Guid]::NewGuid().ToString('N'))"
+        Copy-Item -LiteralPath $deployDir -Destination $staging -Recurse -Force
+        if ((Get-DeployFingerprint -Dir $deployDir) -ne $fingerprint) {
+            # The deploy folder changed mid-copy (a Redeploy racing us): don't run a mixed build.
+            Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+            return $Exe
+        }
+        if (-not (Test-Path -LiteralPath $targetDir)) {
+            try { Move-Item -LiteralPath $staging -Destination $targetDir -ErrorAction Stop }
+            catch { if (-not (Test-Path -LiteralPath $targetExe -PathType Leaf)) { throw } }
+        }
+        Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue
+        if (Test-Path -LiteralPath $targetExe -PathType Leaf) {
+            [System.IO.Directory]::SetLastWriteTimeUtc($targetDir, [DateTime]::UtcNow)
+            return $targetExe
+        }
+        return $Exe
+    } catch {
+        Write-Host "  (couldn't make a Launcher run copy; running $Exe in place: $($_.Exception.Message))" -ForegroundColor DarkYellow
+        return $Exe
+    }
+}
+
 if ($WaitPid -gt 0) {
     # Cap the wait: the swap only stops what runs from R:\, so a lingering menu elsewhere doesn't block it.
     try { Wait-Process -Id $WaitPid -Timeout 30 -ErrorAction SilentlyContinue } catch { }
@@ -94,7 +161,8 @@ if ($WaitPid -gt 0) {
     $exe = Find-AppExe -Folder (Get-DeployTarget -RepoName 'MindAttic.Launcher' -Config Release) -Name $Override.Exe
     $AppArgs = @($AppArgs | Where-Object { $_ })
     if ($DryRun) { Write-Host "  would run `"$exe`" $($AppArgs -join ' ')" -ForegroundColor Yellow; exit 0 }
-    & $exe @AppArgs
+    $runExe = Resolve-LauncherRunCopy -Exe $exe
+    & $runExe @AppArgs
     exit $LASTEXITCODE
 }
 
