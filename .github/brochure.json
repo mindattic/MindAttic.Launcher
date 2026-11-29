@@ -1,0 +1,62 @@
+{
+  "$schema": "https://raw.githubusercontent.com/mindattic/MindAttic.Agency/main/shared/brochure/brochure.schema.json",
+  "kind": "app",
+  "tagline": "Every repo, every agent, two keystrokes away.",
+  "summary": "MindAttic.Launcher is one Windows console for a whole workspace of repos: open any project in a colored terminal tab running Claude, Codex, Gemini or Kimi, commit and push everything at once, and back up files and databases you can actually restore.",
+  "pitchTitle": "One menu for the whole workspace",
+  "pitch": [
+    "Pick a project, pick an agent, and a titled, colored terminal tab opens in the right folder with the newest code already pulled. No hunting for paths, no retyping CLI flags, no wondering which window belongs to which repo.",
+    "The Launcher is a single self-contained `MindAttic.Launcher.exe` built on Spectre.Console. The same engine sits behind an interactive menu and a set of scriptable commands, `host`, `commit`, `backup`, `restore` and `bootstrap`, so what you click and what a scheduled task runs are provably the same code path.",
+    "It is not an agent itself. It execs the provider CLI you chose with inherited stdio, hands it the credential it needs, and keeps the tab title honest about whether that agent is busy or idle. The intelligence stays in the CLI; the Launcher removes the friction around it."
+  ],
+  "audience": [
+    { "title": "Developers juggling many repos", "text": "Dozens of projects become one sorted list, each with its own tab color and a matching Windows Terminal scheme." },
+    { "title": "People running several AI coding CLIs", "text": "Claude, Codex, Gemini and Kimi are one menu apart, and the choice is never saved, so every session starts from a fresh pick." },
+    { "title": "Teams sharing one machine", "text": "Scope a Launcher to a person's Claude login and every tab it opens bills that person, in that person's own terminal window." },
+    { "title": "Anyone rebuilding a dev box", "text": "`bootstrap` installs the prerequisites and agent CLIs, clones every tracked repo and restores the latest backup." }
+  ],
+  "features": [
+    { "title": "Two-keystroke agent tabs", "text": "Choose a project and a provider; a Windows Terminal tab opens at the project folder, titled `<Project> [<Agent>]`, after a `git pull --ff-only` so the agent starts on the newest code." },
+    { "title": "Busy or idle at a glance", "text": "A title watchdog keeps a busy or idle marker pinned on every tab, even when the agent CLI rewrites its own title." },
+    { "title": "Commit everything in one pass", "text": "`commit` walks every dirty repo, writes a message when you give none, aligns each commit to a MindAttic.Tickets ticket, and rebases and retries when a push is rejected." },
+    { "title": "Backups you can restore", "text": "A `robocopy` snapshot of the workspace plus checksummed `BACKUP DATABASE` dumps of SQL Server databases and `sqlite3 .dump` text of SQLite ones, all in one dated folder." },
+    { "title": "Restore and bootstrap", "text": "`restore --from <folder>` brings back settings and databases on a working machine; `bootstrap` sets up a brand-new one from scratch, no self-elevation needed." },
+    { "title": "Credentials handled for you", "text": "A provider API key stored once in the shared MindAttic.Vault keyring is pushed to the variable or config file each CLI expects, right before its tab launches." },
+    { "title": "Per-provider model picker", "text": "Pick the model each agent CLI runs with; the Launcher rewrites the `--model` flag inside that provider's run command in place." },
+    { "title": "New repos announce themselves", "text": "The roster is the set of GitHub repos tagged `wip`; anything new under the workspace root is offered at startup, with skip, skip-all and never-ask-again." },
+    { "title": "Redeploys itself", "text": "The in-app Redeploy waits out the Windows file lock, rebuilds and relaunches, and a header notice warns when the running build is behind the latest commit." }
+  ],
+  "stepsTitle": "From clone to your first agent tab",
+  "steps": [
+    { "title": "Install the basics", "text": "Windows, the .NET 10 SDK, Windows Terminal and at least one agent CLI (`claude`, `codex`, `agy` or `kimi`)." },
+    { "title": "Build and run", "text": "Run `run.ps1 -Redeploy -RunDebug`, or double-click `run.bat` for the Redeploy / Run Debug / Run Release menu." },
+    { "title": "Adopt your repos", "text": "On first run the Launcher offers every git repo under the workspace root; pick a tab color for each." },
+    { "title": "Open a project", "text": "Choose Open Project Tab, pick a repo and an agent, and start working." }
+  ],
+  "quickstart": {
+    "title": "Up and running",
+    "text": "Builds Debug and Release, then starts the Debug copy.",
+    "lang": "powershell",
+    "code": "git clone https://github.com/mindattic/MindAttic.Launcher.git\ncd MindAttic.Launcher\npowershell -NoProfile -ExecutionPolicy Bypass -File run.ps1 -Redeploy -RunDebug"
+  },
+  "stack": ["C#", ".NET 10", "Windows", "Spectre.Console", "Windows Terminal"],
+  "ecosystem": {
+    "text": [
+      "The Launcher is the front door to the MindAttic workspace. Its settings live in MindAttic.Vault, every commit it makes is aligned to a MindAttic.Tickets ticket, its nightly backup runs as a MindAttic.Scheduler job, and its agent tabs appear in the MindAttic.Orchestrator dashboard.",
+      "When the Orchestrator's terminal host is installed, a tab opened from the Launcher is hosted there and shows up in the dashboard, embedded or not."
+    ],
+    "related": [
+      { "name": "MindAttic.Orchestrator", "text": "The dashboard that hosts the agent tabs" },
+      { "name": "MindAttic.Tickets", "text": "Every Launcher commit names a ticket" },
+      { "name": "MindAttic.Vault", "text": "Settings and the shared API-key keyring" },
+      { "name": "MindAttic.Scheduler", "text": "Runs the nightly backup" }
+    ]
+  },
+  "status": {
+    "stage": "Active",
+    "headline": "Feature-complete for today's workspace; finishing the cutover",
+    "text": "The menu, agent tabs, commit, backup, restore and bootstrap are all built. The remaining work is finishing the move to the R: app drive, a fully local backup, correct credentials for every agent CLI across login moves, and docs that say exactly what is true.",
+    "milestone": "The Launcher runs from R: with a local-only backup and correct agent credentials."
+  },
+  "callToAction": "Open your next repo in two keystrokes"
+}
