@@ -23,6 +23,10 @@ One Windows console for a whole workspace of repos: open any project in a colore
 
 A single `MindAttic.Launcher.exe` (`net10.0-windows`, published `win-x64`) built on [Spectre.Console](https://spectreconsole.net/): one interactive menu plus scriptable `host`, `commit`, `backup`, `restore`, `bootstrap`, `adopt-repos` and `version` sub-commands. It is a console app, so the menu above is a text rendering of its items rather than a screenshot.
 
+## Scope
+
+The complete product, built and still to build, is in [SPEC.md](SPEC.md): every epic, feature and story with its ticket. The current finish line is [RELEASE.md](RELEASE.md) (MS-76: on R:, local-only backup, correct agent credentials); MS-132 (every menu flow and exit code tested) finishes the product.
+
 ## Why
 
 - Go from "I want to work on that repo" to a live agent session in two keystrokes: pick a project, pick an agent, and a titled, colored Windows Terminal tab opens at the right folder.

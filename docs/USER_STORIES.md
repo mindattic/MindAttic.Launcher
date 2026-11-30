@@ -285,7 +285,7 @@ Dependency-ordered toward the headline goal (a frictionless single-binary worksp
 | M.LNCH-T72 | 2026-10-23 | feature | closed | Who's-using startup prompt offers API Key alongside real org members: picking it switches the dashboard's billing mode to the Vault key (orchestrator billing api) and runs the Launcher unscoped, so every CLI it opens bills the organization instead of a person's seat | — |
 | M.LNCH-T73 | 2026-10-23 | docs | closed | Update USER_STORIES.md | — |
 | M.LNCH-T74 | 2026-10-24 | fix | closed | MindAttic.Cryptography never shows in the Launcher roster (found by MAT-T26 sweep): its settings.json repoUrl and its local origin are still https://github.com/mindattic/Cryptography.git, the pre-rename name; GitHub now calls it mindattic/MindAttic.Cryptography (tagged wip), so ProjectRoster's wip filter (GitHubRepoRef.Parse vs TopicRepoSync's set) never matches. Fix: when a project's repoUrl isn't in the tagged set, resolve the repo's current full name via the GitHub API (a renamed repo redirects) and heal repoUrl in settings.json, like RepoUrlBackfill does for blank ones; also git remote set-url origin in D:\Projects\MindAttic\MindAttic.Cryptography so docs/workspace-repos.json regenerates with the new URL | 777cfd8 |
-| M.LNCH-T75 | 2026-10-24 | fix | open | Scheduled Backup menu still tells the user the nightly backup lives in 'MindAttic.WatchDog' (Menus/ScheduledBackupMenu.cs lines 22 and 29, README.md lines 205 and 315): the project is MindAttic.Scheduler since M.SCHD-T17. Say MindAttic.Scheduler in the user-facing text and README (found by MAT-T26 sweep) | — |
+| M.LNCH-T75 | 2026-10-24 | fix | open | Scheduled Backup menu still says the nightly backup lives in 'MindAttic.WatchDog' (Menus/ScheduledBackupMenu.cs lines 22 and 29; docs/overview.md): the project is MindAttic.Scheduler since M.SCHD-T17. Say MindAttic.Scheduler in the user-facing text and docs/overview.md | — |
 | M.LNCH-T76 | 2026-10-24 | docs | closed | Update USER_STORIES.md | — |
 | M.LNCH-T77 | 2026-10-25 | feature | closed | When this Launcher is running 'inside' the Orchestrator (hosted/embedded, as opposed to its own standalone window), opening a new CLI routes into the Orchestrator's embedded Terminals panel (requires MindAttic.Orchestrator's side of this, see the linked ticket) as a new tab beside the existing ones, instead of opening a separate Launcher-owned window. Needs a way for this process to detect 'inside the Orchestrator' mode (e.g. a flag/mode passed when the Orchestrator starts/hosts it, or a handshake over the existing pipe the Orchestrator's --show deep-link already uses). The existing spawn entry point is Commands/HostAgentCommand.cs -- extend it to route there when hosted, falling back to its current standalone-window behavior otherwise. | WindowsTerminalLauncherTests |
 | M.LNCH-T78 | 2026-10-25 | feature | closed | Relocate reason on the control pipe (Dock/Undock): a restart-resume request with reason:relocate carries neither billing nor configDir and means end this CLI here once idle instead of restarting it, so the Orchestrator can reopen it resumed elsewhere; the watch loop's per-tick decision is extracted into HostAgentCommand.NextAction (Wait/Drop/Relaunch/Relocate) for unit testing without a real claude.exe process | 6267f12 |
@@ -371,8 +371,72 @@ Dependency-ordered toward the headline goal (a frictionless single-binary worksp
 | M.LNCH-T158 | 2026-11-27 | feature | open | Every provider CLI receives its Vault API key. | — |
 | M.LNCH-T159 | 2026-11-27 | feature | open | A restart-resume onto another login also switches the OAuth token. | — |
 | M.LNCH-T160 | 2026-11-27 | feature | open | README, BIBLE and code comments state today's truth. | — |
-| M.LNCH-T161 | 2026-11-27 | feature | open | README.md and docs/BIBLE.md match the code after the R: cutover and Azure removal. | — |
+| M.LNCH-T161 | 2026-11-27 | feature | open | docs/overview.md and docs/BIBLE.md match the code after the R: cutover and Azure removal. | — |
 | M.LNCH-T162 | 2026-11-27 | feature | open | Code comments name the current Orchestrator exes. | — |
 | M.LNCH-T163 | 2026-11-27 | chore | open | Remove the nightly backup's Azure blob upload step: AzureBlobBackupService, its BackupCommand call and the BackupUpload* settings (and their LampSettingsTests/manifest entries); the local dated backup folder stays the backup. Azure is decommissioned (MAT-T297). | — |
-| M.LNCH-T164 | 2026-11-27 | docs | open | README.md and docs/BIBLE.md state current truth: Release installs to R:\MindAttic\Apps\MindAttic.Launcher (self-contained), CLIs open as Orchestrator-hosted tabs, roster = GitHub repos tagged wip (plus the GunGreenEyes root), backup is local-only; drop the MindAttic.Mobile, Bob and C:\Apps references. | — |
+| M.LNCH-T164 | 2026-11-27 | docs | open | docs/overview.md and docs/BIBLE.md state current truth (README.md is a generated wiki pointer since M.LNCH-T167): Release installs to R:\MindAttic\Apps\MindAttic.Launcher (self-contained), CLIs open as Orchestrator-hosted tabs, roster = GitHub repos tagged wip (plus the GunGreenEyes root), backup is local-only, no Azure menu; drop the MindAttic.Mobile, Bob, WatchDog and C:\Apps references | — |
 | M.LNCH-T165 | 2026-11-27 | docs | open | OrchestratorCli.cs (and any other comment) still names MindAttic.Orchestrator.exe as the dashboard; name MindAttic.Orchestrator.Desktop.exe / the orchestrator CLI as they are today. Comment-only change. | — |
+| M.LNCH-T166 | 2026-11-29 | feature | closed | Replace the README-rendered GitHub Page with a marketing brochure (.github/brochure.json, shared Agency generator, MAT-T356) | 5da07a8 |
+| M.LNCH-T167 | 2026-11-29 | chore | closed | README.md becomes the standard short pointer to the repo's MindAttic docs wiki page; its full content moves to docs/overview.md, the wiki front page (MAT-T355) | — |
+| M.LNCH-T168 | 2026-11-30 | feature | closed | Open any project in an agent CLI tab, from the menu or the host command | built: HostAgentCommand, OpenProjectMenu, TermHostLauncher |
+| M.LNCH-T169 | 2026-11-30 | feature | closed | mindattic host roots a chosen agent CLI in a repo | built: Commands/HostAgentCommand.cs |
+| M.LNCH-T170 | 2026-11-30 | feature | closed | host --name <Project> [--provider] roots the agent in the repo; no --provider uses the first-listed one | built: AgentProviderRegistryTests.Current_is_the_first_configured_provider |
+| M.LNCH-T171 | 2026-11-30 | feature | closed | An unknown --provider, empty RunCommand or missing project exits non-zero (4/2/1), never falls back (M.LNCH-LAW-1) | built: HostAgentCommand.cs exit codes; SetModel_unknown_key_throws |
+| M.LNCH-T172 | 2026-11-30 | feature | closed | A provider RunCommand with quoted or escaped arguments splits into argv correctly | built: CommandLineParserTests |
+| M.LNCH-T173 | 2026-11-30 | feature | closed | The menu opens a project in a fresh tab with the CLI picked for this launch | built: Menus/OpenProjectMenu.cs |
+| M.LNCH-T174 | 2026-11-30 | feature | closed | Opening a project asks which CLI (Claude, Codex, Gemini, Kimi) every time and saves nothing | built: Defaults_order_is_Claude_Codex_Gemini_Kimi; OpenProjectMenu.PickProvider |
+| M.LNCH-T175 | 2026-11-30 | feature | closed | Settings sets or clears the --model each provider runs with, rewriting RunCommand in place | built: ProviderModelTests, SetModel_* tests |
+| M.LNCH-T176 | 2026-11-30 | feature | closed | Tabs show busy or idle and accept broadcast input | built: TitlePinner, RemoteControlBroadcaster |
+| M.LNCH-T177 | 2026-11-30 | feature | closed | Busy glyph in the tab title and per-tab pipe broadcast | built: TitlePinnerTests, RemoteControlBroadcasterTests |
+| M.LNCH-T178 | 2026-11-30 | feature | closed | A host tab shows a busy glyph while the agent works or a background shell runs | built: TitlePinnerTests (LooksBusy_*, HasBackgroundShell_*) |
+| M.LNCH-T179 | 2026-11-30 | feature | closed | Text such as /remote-control is sent to every running host tab of a provider through per-tab named pipes | built: RemoteControlBroadcasterTests |
+| M.LNCH-T180 | 2026-11-30 | feature | closed | Commit and push one or every project | built: CommitCommand, GitService |
+| M.LNCH-T181 | 2026-11-30 | feature | closed | Commit and push with an automatic message, never past a broken status | built: GitServiceTests |
+| M.LNCH-T182 | 2026-11-30 | feature | closed | Commit and push one or all projects, with a message composed from git status when none is given | built: GitServiceTests (AutoMessage_*, Status_codes_classified_correctly) |
+| M.LNCH-T183 | 2026-11-30 | feature | closed | A missing path, non-repo or timeout is reported as unknown, never clean | built: Status_with_error_is_not_clean_and_short_returns_error |
+| M.LNCH-T184 | 2026-11-30 | feature | closed | A real workspace backup, its restore, and a new-machine bootstrap | built: BackupService, SqlBackupService, SqliteBackupService, AppDataBackupService, restore, bootstrap |
+| M.LNCH-T185 | 2026-11-30 | feature | closed | Files, SQL Server, SQLite and AppData into one dated folder | built: Services/*Backup*.cs |
+| M.LNCH-T186 | 2026-11-30 | feature | closed | Backup writes to <date>, <date>_a .. _z and never collides | built: BackupServiceTests.ResolveTargetFolder_* |
+| M.LNCH-T187 | 2026-11-30 | feature | closed | A cancelled backup reports failure even on a success exit code | built: ComputeOk_reports_failure_when_cancelled_even_on_a_success_code |
+| M.LNCH-T188 | 2026-11-30 | feature | closed | Every configured database gets a checksummed copy-only BACKUP DATABASE, namespaced by server | built: SqlBackupServiceTests |
+| M.LNCH-T189 | 2026-11-30 | feature | closed | Every configured SQLite database gets a .dump, never run against a missing file | built: SqliteBackupServiceTests |
+| M.LNCH-T190 | 2026-11-30 | feature | closed | AppData\MindAttic is zipped beside the backup; the robocopy snapshot skips bin/obj noise | built: AppDataBackupServiceTests, Exclude_lists_match_original_PS_launcher |
+| M.LNCH-T191 | 2026-11-30 | feature | closed | backup --keep N prunes older dated folders with their collision siblings | built: ResolveStaleFolders_* tests |
+| M.LNCH-T192 | 2026-11-30 | feature | closed | Restore a dated backup; set up a new machine from nothing | built: restore and bootstrap commands |
+| M.LNCH-T193 | 2026-11-30 | feature | closed | restore --from restores AppData, every .bak and every SQLite dump, force-replacing an existing database | built: SqlRestoreServiceTests, SqliteRestoreServiceTests, AppDataBackupServiceTests.Restore_* |
+| M.LNCH-T194 | 2026-11-30 | feature | closed | bootstrap installs sqlcmd, LocalDB and the agent CLIs via winget without reinstalling | built: PrerequisiteService EnsureHard_* tests |
+| M.LNCH-T195 | 2026-11-30 | feature | closed | bootstrap clones every wip-tagged repo not on disk and pulls the rest | built: WorkspaceCloneService tests (CloneAll_*) |
+| M.LNCH-T196 | 2026-11-30 | feature | closed | The nightly backup task is visible and toggleable in the Launcher | built: Menus/ScheduledBackupMenu.cs |
+| M.LNCH-T197 | 2026-11-30 | feature | closed | The menu shows the nightly task registered, enabled, last and next run, and toggles it | built: ParseQueryCsv_* tests |
+| M.LNCH-T198 | 2026-11-30 | feature | closed | Which repos appear, how they look, and where settings live | built: ProjectDiscovery, GitHubTopicRepos, SettingsStore |
+| M.LNCH-T199 | 2026-11-30 | feature | closed | The roster is the wip-tagged repos, discovered automatically | built: ProjectDiscovery, ProjectRoster, GitHubTopicRepos |
+| M.LNCH-T200 | 2026-11-30 | feature | closed | Unregistered git repos under the workspace root are offered for adding | built: FindUnregistered_* tests |
+| M.LNCH-T201 | 2026-11-30 | feature | closed | Tab titles strip a shared dot-prefix and prefer an explicit alias | built: ProjectTests.TabTitle_* |
+| M.LNCH-T202 | 2026-11-30 | feature | closed | Adding a project picks a colour and writes its Windows Terminal scheme idempotently | built: WindowsTerminalSchemesTests, ColorPaletteTests |
+| M.LNCH-T203 | 2026-11-30 | feature | closed | The roster shows only repos tagged wip on GitHub, never archived ones | built: GitHubTopicRepos FetchAsync_* tests |
+| M.LNCH-T204 | 2026-11-30 | feature | closed | Settings round-trip through MindAttic.Vault without loss | built: SettingsStore |
+| M.LNCH-T205 | 2026-11-30 | feature | closed | Settings save through Vault keep unknown keys; a legacy settings.json seeds Vault once | built: SettingsStoreTests |
+| M.LNCH-T206 | 2026-11-30 | feature | closed | Agent CLIs, roster, discovery ignores and the WT path are edited in MindAttic Vault | built: c930166 (M.LNCH-T94, LAMP) |
+| M.LNCH-T207 | 2026-11-30 | feature | closed | Each CLI starts as the right person with the right key | built: ProviderCredentials, WhoIsUsing, TermHostLauncher |
+| M.LNCH-T208 | 2026-11-30 | feature | closed | Who is using the Launcher and which key each CLI gets | built: ProviderCredentialsTests, ClaudeAuthStatusTests |
+| M.LNCH-T209 | 2026-11-30 | feature | closed | Each provider CLI gets its Vault key at launch; an active claude.ai login always wins | built: ProviderCredentialsTests, KimiConfigSyncTests, ClaudeAuthStatusTests |
+| M.LNCH-T210 | 2026-11-30 | feature | closed | The menu header tells the truth and the app deploys itself | built: ClaudeStatusService, BuildFreshness, run.ps1 |
+| M.LNCH-T211 | 2026-11-30 | feature | closed | Usage, pace, version and freshness in the header; run.ps1 deploys to R: | built: MainMenuCommand header, run.ps1 |
+| M.LNCH-T212 | 2026-11-30 | feature | closed | The menu warns when the running build is older than the latest commit | built: BuildFreshnessTests |
+| M.LNCH-T213 | 2026-11-30 | feature | closed | run.ps1 publishes Debug and Release to R:\MindAttic\Apps\MindAttic.Launcher and runs either | built: a9cde66, dec96bc (M.LNCH-T145, T149) |
+| M.LNCH-T214 | 2026-11-30 | feature | closed | A Tickets menu shows open tickets, repo state and ticket-log checks across the workspace | built: Menus/TicketsMenu.cs |
+| M.LNCH-T215 | 2026-11-30 | feature | open | The Launcher has no Azure menu or Kickstart service now Azure is decommissioned | — |
+| M.LNCH-T216 | 2026-11-30 | chore | open | Remove Menus/AzureMenu.cs, KickstartService and the Azure main-menu row (MainMenuCommand.cs); docs/overview.md drops the Azure menu. Azure is decommissioned (MAT-T297). | — |
+| M.LNCH-T217 | 2026-11-30 | feature | open | The interactive menus and command exit codes are tested, closing RFC 0001 | — |
+| M.LNCH-T218 | 2026-11-30 | feature | open | The Open Project Tab flow builds a pure, tested tab spec (RFC 0001 option A) | — |
+| M.LNCH-T219 | 2026-11-30 | feature | open | Extract OpenProjectMenu tab-spec assembly (project + provider -> title, colour, scheme, working dir, command) into a pure helper with unit tests (M.LNCH-US-A5) | — |
+| M.LNCH-T220 | 2026-11-30 | feature | open | The per-launch provider picker is a pure seam with tests for ordering and no persistence (M.LNCH-US-A3) | — |
+| M.LNCH-T221 | 2026-11-30 | feature | open | Backup, Commit, Settings and Tickets menus have smoke tests through injectable seams | — |
+| M.LNCH-T222 | 2026-11-30 | feature | open | Smoke tests drive the Backup, Commit and Settings menus through injected services, asserting no prompt strings | — |
+| M.LNCH-T223 | 2026-11-30 | feature | open | The Tickets menu reads open tickets and repo state through a seam with tests | — |
+| M.LNCH-T224 | 2026-11-30 | feature | open | host and commit exit codes are asserted end to end | — |
+| M.LNCH-T225 | 2026-11-30 | feature | open | Tests assert host exits 4 for an unknown --provider, 2 for an empty RunCommand and 1 for a missing project (M.LNCH-US-A2) | — |
+| M.LNCH-T226 | 2026-11-30 | feature | open | mindattic commit runs against a temporary git repo and its exit codes and pushes are asserted | — |
+| M.LNCH-T227 | 2026-11-30 | feature | open | Docs current and the owner signs off the finished launcher | — |
+| M.LNCH-T228 | 2026-11-30 | feature | open | docs/overview.md, BIBLE verified state and SPEC record 1.1; USER_STORIES has no partial story left | — |
+| M.LNCH-T229 | 2026-11-30 | feature | open | Owner hands-on: open, commit, back up and restore from the R: Release build and sign off | — |
