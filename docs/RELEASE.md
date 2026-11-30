@@ -32,10 +32,11 @@ open per-project agent CLIs (hosted by the Orchestrator), commit and sync repos 
 ## 4. Epics, in priority order
 | Priority | Epic (ticket) | What it delivers | Features |
 |---|---|---|---|
-| 900 | M.LNCH-T151 Finish the R: cutover | Verified R: builds; C: copies removed | M.LNCH-T152 Verify the R: deploy (990), M.LNCH-T153 Remove the C: deploys (980) |
-| 800 | M.LNCH-T154 Local-only backup | Backup with no Azure step; truthful backup menu; no Azure menu | M.LNCH-T155 Drop the Azure blob upload (890), M.LNCH-T156 Backup menu names the Scheduler (880), M.LNCH-T215 No Azure menu (870) |
-| 700 | M.LNCH-T157 Agent credentials | Each provider CLI gets its key/login, also after a login move | M.LNCH-T158 Provider API keys (790), M.LNCH-T159 Login moves carry the token (780) |
-| 600 | M.LNCH-T160 Docs current | docs/overview.md and BIBLE state today's truth | M.LNCH-T161 Overview and BIBLE refresh (690), M.LNCH-T162 Comments name current exes (680) |
+| 900 | M.LNCH-T151 Runs from R: | Verified R: builds; C: copies removed; docs and comments describe the R: layout | M.LNCH-T152 R: deploy verified (990), M.LNCH-T153 No C: deploys remain (980), M.LNCH-T161 Docs describe the R: layout (970), M.LNCH-T162 Code comments name current exes (960) |
+| 800 | M.LNCH-T154 Local-only backup | Backup with no Azure step; truthful backup menu; no Azure menu | M.LNCH-T155 Backups stay local (890), M.LNCH-T156 Backup menu names the Scheduler (880), M.LNCH-T215 No Azure menu (870) |
+| 700 | M.LNCH-T157 Agent credentials | Each provider CLI gets its key/login from Vault, also after a login move | M.LNCH-T158 Provider API keys (790, requires M.VALT-T213), M.LNCH-T159 Login moves carry the token (780) |
+
+The former E11 "Docs current" (M.LNCH-T160) was a bucket; its features moved into E8 above (MAT-T462).
 
 The whole product, including what is already built and the milestone after this one (MS-132, "Launcher 1.1: every
 flow verified", epic M.LNCH-T217 at 500), is in [`SPEC.md`](SPEC.md).

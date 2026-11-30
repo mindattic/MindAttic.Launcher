@@ -361,7 +361,7 @@ Dependency-ordered toward the headline goal (a frictionless single-binary worksp
 | M.LNCH-T148 | 2026-11-26 | fix | closed | ExePath.DeployDir (agent tabs launch from it) and MainMenuCommand comments still point at C:\Apps\MindAttic.Launcher after the R:\MindAttic\Apps move (M.LNCH-T145); point at the R: Release copy; also verify Commit and Sync works from the self-contained R: Release (M.LNCH-T135 said self-contained broke git/process calls; if so set SelfContained false) | 58ef711 |
 | M.LNCH-T149 | 2026-11-26 | fix | closed | In-app Redeploy (run.ps1 -WaitPid) restarts the new menu straight from R:\MindAttic\Apps\MindAttic.Launcher\Release, so tabs that menu opens run from Release and the next redeploy's staging swap stops them; start it from a per-build run copy like the Orchestrator's LauncherRunCopy (M.ORCH-T2285, 948a3d82) | dec96bc65aabe947171af2c1253e62455bcb770f |
 | M.LNCH-T150 | 2026-11-26 | chore | open | Verify the MindAttic.Launcher R: deploy end to end: run.ps1 -Redeploy, then Run Debug and Run Release each start R:\MindAttic\Apps\MindAttic.Launcher\{Debug,Release}\MindAttic.Launcher.exe, and no shortcut, scheduled task or Orchestrator link still starts C:\Apps\MindAttic.Launcher. Outcome: a note on this ticket that both builds launch, so M.LNCH-T146 can delete the C: copy | — |
-| M.LNCH-T151 | 2026-11-27 | feature | open | The R: Debug and Release builds are verified and the C: copies are removed. | — |
+| M.LNCH-T151 | 2026-11-27 | feature | open | The Launcher runs from R:\MindAttic\Apps, its docs and comments describe that layout, and no C: copy remains | — |
 | M.LNCH-T152 | 2026-11-27 | feature | open | Both R: builds launch and nothing still starts a C: copy. | — |
 | M.LNCH-T153 | 2026-11-27 | feature | open | C:\Apps\MindAttic.Launcher is deleted. | — |
 | M.LNCH-T154 | 2026-11-27 | feature | open | The nightly backup needs no Azure, and its menu tells the truth. | — |
@@ -370,7 +370,7 @@ Dependency-ordered toward the headline goal (a frictionless single-binary worksp
 | M.LNCH-T157 | 2026-11-27 | feature | open | Each provider CLI gets its key or login at launch and after a login move. | — |
 | M.LNCH-T158 | 2026-11-27 | feature | open | Every provider CLI receives its Vault API key. | — |
 | M.LNCH-T159 | 2026-11-27 | feature | open | A restart-resume onto another login also switches the OAuth token. | — |
-| M.LNCH-T160 | 2026-11-27 | feature | open | README, BIBLE and code comments state today's truth. | — |
+| M.LNCH-T160 | 2026-11-27 | feature | wont-do | README, BIBLE and code comments state today's truth. | MAT-T462: bucket dissolved; children moved to M.LNCH-T151 (T161, T162) |
 | M.LNCH-T161 | 2026-11-27 | feature | open | docs/overview.md and docs/BIBLE.md match the code after the R: cutover and Azure removal. | — |
 | M.LNCH-T162 | 2026-11-27 | feature | open | Code comments name the current Orchestrator exes. | — |
 | M.LNCH-T163 | 2026-11-27 | chore | open | Remove the nightly backup's Azure blob upload step: AzureBlobBackupService, its BackupCommand call and the BackupUpload* settings (and their LampSettingsTests/manifest entries); the local dated backup folder stays the backup. Azure is decommissioned (MAT-T297). | — |

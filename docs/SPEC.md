@@ -10,6 +10,8 @@ status: living
 > in the tree. `docs/RELEASE.md` says which part of this the current milestone delivers.
 
 ## 1. Product definition
+**In the ecosystem** (`docs/ECOSYSTEM.md` at the workspace root): Platform: owns **sessions** (starting CLIs and per-person logins as tabs).
+
 MindAttic.Launcher is the owner's single Windows binary for running the MindAttic workspace: a Spectre.Console menu
 plus `host`, `commit`, `backup`, `restore` and `bootstrap` commands. It opens any project in an agent CLI (Claude,
 Codex, Gemini, Kimi) as an Orchestrator-hosted tab signed in as the right person, commits and pushes repos, backs the
@@ -126,14 +128,18 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
 - **S7.1.4 Run menu deploys to R:** — M.LNCH-T213 — built. Evidence: a9cde66, dec96bc.
 - **S7.1.5 Tickets menu** — M.LNCH-T214 — built. Evidence: `Menus/TicketsMenu.cs`.
 
-### E8. Finish the R: cutover — M.LNCH-T151 — MS-76
-#### F8.1 Verify the R: deploy — M.LNCH-T152 — MS-76
+### E8. Runs from R: — M.LNCH-T151 — MS-76
+#### F8.1 R: deploy verified — M.LNCH-T152 — MS-76
 - **Both R: builds launch, nothing starts a C: copy** — M.LNCH-T150 (task)
-#### F8.2 Remove the C: deploys — M.LNCH-T153 — MS-76
+#### F8.2 No C: deploys remain — M.LNCH-T153 — MS-76
 - **C:\Apps\MindAttic.Launcher deleted** — M.LNCH-T146 (task)
+#### F8.3 Docs describe the R: layout — M.LNCH-T161 — MS-76 (970)
+- **docs/overview.md and BIBLE state current truth** — M.LNCH-T164 (task)
+#### F8.4 Code comments name current exes — M.LNCH-T162 — MS-76 (960)
+- **Stale MindAttic.Orchestrator.exe comments fixed** — M.LNCH-T165 (task)
 
 ### E9. Local-only backup — M.LNCH-T154 — MS-76
-#### F9.1 Drop the Azure blob upload — M.LNCH-T155 — MS-76
+#### F9.1 Backups stay local — M.LNCH-T155 — MS-76
 - **Remove AzureBlobBackupService and its settings** — M.LNCH-T163 (task)
 #### F9.2 Backup menu names the Scheduler — M.LNCH-T156 — MS-76
 - **WatchDog text says MindAttic.Scheduler** — M.LNCH-T75 (task)
@@ -147,11 +153,7 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
 #### F10.2 Login moves carry the token — M.LNCH-T159 — MS-76
 - **A restart-resume onto another login switches the OAuth token** — M.LNCH-T70 (task)
 
-### E11. Docs current — M.LNCH-T160 — MS-76
-#### F11.1 Overview and BIBLE refresh — M.LNCH-T161 — MS-76
-- **docs/overview.md and BIBLE state current truth** — M.LNCH-T164 (task)
-#### F11.2 Comments name current exes — M.LNCH-T162 — MS-76
-- **Stale MindAttic.Orchestrator.exe comments fixed** — M.LNCH-T165 (task)
+(E11 "Docs current", M.LNCH-T160, was a bucket and is dissolved: its features moved into E8, MAT-T462.)
 
 ### E12. Every flow verified — M.LNCH-T217 — MS-132
 #### F12.1 Open Project Tab spec — M.LNCH-T218 — MS-132
@@ -180,6 +182,8 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
 - A failed external command fails loudly (M.LNCH-LAW-1); Windows Terminal edits are idempotent (M.LNCH-LAW-4).
 
 ## 6. Interfaces and dependencies
+**Platform repos used, by concern:** credentials: MindAttic.Vault (provider keys are read from Vault only and handed to each CLI, M.LNCH-T158 requires M.VALT-T213); agent execution and docking: MindAttic.Orchestrator; scheduled backups: MindAttic.Scheduler; shipping: the run menu.
+
 - **MindAttic.Orchestrator**: hosts the Launcher tab and its CLI tabs (TermHost, PaneRequest); supplies pace status.
 - **MindAttic.Vault**: settings, provider keys, Claude login tokens.
 - **MindAttic.Scheduler**: runs `backup --keep 30` nightly from the R: Release build.
@@ -195,3 +199,4 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from README, BIBLE, USER_STORIES, RFC 0001, code and the ticket history; Azure menu removal added to MS-76; MS-132 added as the finishing milestone | MAT-T381 |
+| 2026-11-30 | MAT-T462 source-to-sea pass: 7 renamed; bucket E11 "Docs current" (M.LNCH-T160) dissolved into E8; 2 requires added (provider keys wait on Vault-only resolution M.VALT-T213; MS-132 waits on the verified R: deploy T152); 1 platform re-point (credentials through Vault) | MAT-T464 |
