@@ -199,4 +199,4 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
 | Date | Change to scope | Ticket |
 |---|---|---|
 | 2026-11-30 | Specification written from README, BIBLE, USER_STORIES, RFC 0001, code and the ticket history; Azure menu removal added to MS-76; MS-132 added as the finishing milestone | MAT-T381 |
-| 2026-11-30 | MAT-T462 source-to-sea pass: 7 renamed; bucket E11 "Docs current" (M.LNCH-T160) dissolved into E8; 2 requires added (provider keys wait on Vault-only resolution M.VALT-T213; MS-132 waits on the verified R: deploy T152); 1 platform re-point (credentials through Vault) | MAT-T464 |
+| 2026-11-30 | MAT-T462 single-source pass: 7 renamed; bucket E11 "Docs current" (M.LNCH-T160) dissolved into E8; 2 requires added (provider keys wait on Vault-only resolution M.VALT-T213; MS-132 waits on the verified R: deploy T152); 1 platform re-point (credentials through Vault) | MAT-T464 |
