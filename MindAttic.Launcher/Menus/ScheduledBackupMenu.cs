@@ -6,7 +6,7 @@ namespace MindAttic.Launcher.Menus;
 
 /// <summary>
 /// Pointer screen: Launcher no longer registers a nightly backup Scheduled Task. The job lives in
-/// MindAttic.WatchDog (M.WD-T6; the project is now named MindAttic.Scheduler), so manage it there.
+/// MindAttic.Scheduler (M.WD-T6; renamed from MindAttic.WatchDog, M.SCHD-T17), so manage it there.
 /// If a legacy task from an earlier Launcher is still registered it would double the nightly
 /// backup, so this screen detects it and offers to delete it.
 /// </summary>
@@ -19,14 +19,14 @@ public sealed class ScheduledBackupMenu
     {
         Screen.Header("Scheduled Backup");
         AnsiConsole.MarkupLine("  Launcher no longer registers a nightly backup task.");
-        AnsiConsole.MarkupLine("  The nightly backup job now lives in [cyan]MindAttic.WatchDog[/] (M.WD-T6). Manage its schedule, status and run-now there.");
+        AnsiConsole.MarkupLine("  The nightly backup job now lives in [cyan]MindAttic.Scheduler[/] (M.WD-T6). Manage its schedule, status and run-now there.");
         AnsiConsole.MarkupLine("  To back up manually, use the [cyan]Backup[/] menu.");
         AnsiConsole.WriteLine();
 
         foreach (var path in LegacyPaths.Where(Exists))
         {
             AnsiConsole.MarkupLine($"  [yellow]Legacy task still registered:[/] {Markup.Escape(path)}");
-            AnsiConsole.MarkupLine("  It would run a second nightly backup alongside the WatchDog job.");
+            AnsiConsole.MarkupLine("  It would run a second nightly backup alongside the Scheduler job.");
             if (AnsiConsole.Confirm("  Delete the legacy task?", defaultValue: true))
             {
                 var code = Schtasks("/Delete", "/TN", path, "/F");

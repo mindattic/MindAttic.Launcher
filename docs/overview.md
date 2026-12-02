@@ -208,7 +208,7 @@ Launching the exe with no arguments runs `MainMenuCommand`, which loads settings
 | Tickets | `tickets` | Opens `TicketsMenu`, the Launcher's view of [MindAttic.Tickets](https://github.com/mindattic/MindAttic.Tickets): open tickets across every repo, each repo's uncommitted, unpushed and local-only work with its GitHub state, and the ticket-log checks. Read-only; deleting folders stays in the `tickets repos prune` CLI. |
 | Open Project Tab | `open` | Opens `OpenProjectMenu`: pick a project, then which agent CLI to launch it with, then `ProjectActionMenu`. |
 | Backup | `backup` | Runs `BackupMenu` directly: confirms source, target and database list, then runs the file, AppData, SQL Server and SQLite backup. |
-| Scheduled Backup | `schedule` | Opens `ScheduledBackupMenu`: a pointer to the nightly backup job, which now lives in MindAttic.WatchDog (M.WD-T6). Launcher no longer registers a Scheduled Task. |
+| Scheduled Backup | `schedule` | Opens `ScheduledBackupMenu`: a pointer to the nightly backup job, which now lives in MindAttic.Scheduler (M.WD-T6). Launcher no longer registers a Scheduled Task. |
 | Orchestrator | `orchestrator` | Opens the MindAttic.Orchestrator dashboard (MindAttic.Orchestrator.Desktop.exe) (every session, the token budget and pace, the ticket queue) from `C:\Apps\MindAttic.Orchestrator` or the per-user `Programs` folder. It is a separate app, so it opens beside the menu, not in a tab; a notice says so when it is not installed. |
 | Settings | `settings` | Opens `SettingsMenu`: the model each agent CLI runs with (only). |
 | Open Command Prompt (Admin) | `cmd` | Opens an elevated `cmd` tab at the workspace root via UAC (`wt … -- cmd`, `Verb=runas`). |
@@ -318,7 +318,7 @@ This exists because a `robocopy` snapshot of a live `.mdf` or `.db` file is not 
 
 ## Scheduled Backup
 
-The Scheduled Backup menu item (`Menus/ScheduledBackupMenu.cs`) is a pointer screen only. Launcher no longer registers or manages the `MindAtticLauncherNightlyBackup` Scheduled Task; the nightly backup job now lives in MindAttic.WatchDog (M.WD-T6), which owns its schedule, status and run-now. If a legacy task from an earlier Launcher is still registered, the screen offers to delete it (or run `Unregister-ScheduledTask -TaskName MindAtticLauncherNightlyBackup -TaskPath '\MindAttic\Launcher'`), since it would double the nightly backup. Use the Backup menu for a manual backup.
+The Scheduled Backup menu item (`Menus/ScheduledBackupMenu.cs`) is a pointer screen only. Launcher no longer registers or manages the `MindAtticLauncherNightlyBackup` Scheduled Task; the nightly backup job now lives in MindAttic.Scheduler (M.WD-T6), which owns its schedule, status and run-now. If a legacy task from an earlier Launcher is still registered, the screen offers to delete it (or run `Unregister-ScheduledTask -TaskName MindAtticLauncherNightlyBackup -TaskPath '\MindAttic\Launcher'`), since it would double the nightly backup. Use the Backup menu for a manual backup.
 
 ## Windows Terminal color schemes
 
