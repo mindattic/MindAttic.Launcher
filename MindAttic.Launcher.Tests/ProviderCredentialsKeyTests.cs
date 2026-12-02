@@ -22,6 +22,7 @@ public sealed class ProviderCredentialsKeyTests
         keys.Add("claude", "first", "sk-first");
         keys.Add("claude", "second", "sk-second");
         keys.Add("gemini", "only", "gm-key");
+        keys.Add("openai", "only", "oa-key");
     }
 
     [TearDown]
@@ -62,4 +63,9 @@ public sealed class ProviderCredentialsKeyTests
         keys.Assignments.Set(ProviderCredentials.OrchestratorAppId, "claude", ["second"]);
         Assert.That(ProviderCredentials.ResolveKey("Gemini", keys), Is.EqualTo("gm-key"));
     }
+
+    [Test]
+    public void Codex_ResolvesTheSharedOpenAiKey() =>
+        // M.LNCH-T96: Codex is OpenAI's CLI; its Vault keyring entry is the shared "openai" one.
+        Assert.That(ProviderCredentials.ResolveKey("Codex", keys), Is.EqualTo("oa-key"));
 }

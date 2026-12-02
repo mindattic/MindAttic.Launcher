@@ -33,6 +33,16 @@ public static class ProviderCredentials
         };
 
     /// <summary>
+    /// Provider keys whose Vault keyring entry lives under a different id. Codex is OpenAI's CLI —
+    /// its keyring entry is the shared "openai" one every OpenAI-backed tool uses, not a "codex" one.
+    /// </summary>
+    private static readonly IReadOnlyDictionary<string, string> KeyringProviderIdByProviderKey =
+        new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Codex"] = "openai",
+        };
+
+    /// <summary>
     /// Resolves <paramref name="providerKey"/>'s Vault entry and applies it —
     /// as an env var on <paramref name="psi"/>, or via <see cref="KimiConfigSync"/>
     /// for Kimi. <paramref name="store"/> defaults to the real shared keyring;
@@ -97,7 +107,8 @@ public static class ProviderCredentials
         var selector = new KeySelector(new FileKeySource(keys), health);
         if (string.Equals(providerKey, "Claude", StringComparison.OrdinalIgnoreCase) && HasAssignment(keys, OrchestratorAppId, "claude"))
             return selector.GetActiveKey("claude", OrchestratorAppId)?.Value;
-        return selector.GetActiveKey(providerKey, SettingsStore.AppBucket)?.Value;
+        var keyringProviderId = KeyringProviderIdByProviderKey.GetValueOrDefault(providerKey, providerKey);
+        return selector.GetActiveKey(keyringProviderId, SettingsStore.AppBucket)?.Value;
     }
 
     private static bool HasAssignment(NamedKeyStore keys, string appId, string providerId)
