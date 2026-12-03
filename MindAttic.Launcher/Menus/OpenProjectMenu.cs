@@ -24,7 +24,11 @@ public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry p
         while (true)
         {
             var settings = store.Load();
-            var sortedProjects = ProjectRoster.Sorted(settings, tagged);
+            // Roster repos not on this machine yet are offered too (M.LNCH-T235); opening one clones it first.
+            var sortedProjects = ProjectRoster.Sorted(settings, tagged)
+                .Concat(MissingRepoClone.FromSettings(settings).NotCloned(settings, tagged))
+                .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             var entries = ProjectTree.Level(sortedProjects, path);
 
             var items = new List<MenuItem>();

@@ -81,6 +81,14 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
         var project = root.Project;
         var workingDir = root.WorkingDir!;
 
+        // A roster repo that isn't on this machine yet is cloned before its CLI starts (M.LNCH-T235): the Orchestrator
+        // opens every repo CLI through `host --path`, so this covers its starts as well as the menu's.
+        if (CloneIfMissing(store.Load(), project, workingDir) is { } cloneError)
+        {
+            System.Console.Error.WriteLine(cloneError);
+            return 6;
+        }
+
         // An explicit --provider that doesn't resolve is a caller bug (a typo),
         // not "quietly launch the default" - fail loudly instead. With none, a
         // direct `host` call resolves to the first-listed provider.
@@ -347,6 +355,26 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
             return WatchAction.Drop;
         if (!ClaudeRestartGate.IsReady(request, sessionContextDirectory, nowUtc)) return WatchAction.Wait;
         return request.Relocate ? WatchAction.Relocate : WatchAction.Relaunch;
+    }
+
+    /// <summary>Clones the roster repo <paramref name="workingDir"/> belongs to when nothing is there yet, its progress on the
+    /// tab. Null when there was nothing to clone or the clone worked, else why it failed. A missing path that isn't a roster
+    /// repo is left to start as before.</summary>
+    private static string? CloneIfMissing(AppSettings settings, Project? project, string workingDir)
+    {
+        if (!MissingRepoClone.NeedsClone(workingDir)) return null;
+        var clone = MissingRepoClone.FromSettings(settings);
+        var target = project is not null && MissingRepoClone.CanClone(project)
+            ? project
+            : clone.FindForPath(workingDir, settings, () => TopicRepoSync.FetchOrNull());
+        if (target is null) return null;
+
+        System.Console.WriteLine($"{target.Name} is {MissingRepoClone.NotClonedNote}; cloning it to {target.Path}...");
+        var error = clone.Clone(target, System.Console.WriteLine);
+        if (error is not null) return $"Couldn't clone {target.Name}: {error}";
+        MissingRepoClone.Register(new SettingsStore(), target);
+        System.Console.WriteLine($"Cloned {target.Name}; starting the CLI.");
+        return null;
     }
 
     public readonly record struct RootResult(string? WorkingDir, Project? Project, string? Error, int ExitCode);

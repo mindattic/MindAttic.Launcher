@@ -13,7 +13,8 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class TopicRepoSync
 {
-    /// <summary>The GitHub topic that marks a repo as part of the active roster.</summary>
+    /// <summary>The GitHub topic that marks a repo as part of the active roster, unless the machine's
+    /// <see cref="SetupConfig"/> names another.</summary>
     public const string Topic = "wip";
 
     /// <summary>
@@ -38,23 +39,25 @@ public static class TopicRepoSync
     /// silently emptying out — a network hiccup prints a notice instead of
     /// hiding every project.
     /// </summary>
-    public static IReadOnlySet<string>? FetchOrNull(TokenStore? tokenStore = null, GitHubTopicRepos? client = null)
+    public static IReadOnlySet<string>? FetchOrNull(TokenStore? tokenStore = null, GitHubTopicRepos? client = null, string? topic = null)
     {
+        // The machine's setup names the topic when it recorded one (M.LNCH-T235); else the default.
+        topic ??= SetupConfig.Load().Topic;
         var token = (tokenStore ?? GitHubCredentials.DefaultStore).Get(GitHubCredentials.TokenName);
         if (string.IsNullOrWhiteSpace(token)) return null;
 
         try
         {
             var repos = client ?? new GitHubTopicRepos();
-            var result = repos.FetchAsync(token, Topic).GetAwaiter().GetResult();
+            var result = repos.FetchAsync(token, topic).GetAwaiter().GetResult();
 
             foreach (var name in repos.Healed)
                 AnsiConsole.MarkupLine(
-                    $"  [grey50]Note: removed the stale '{Topic}' topic from archived repo {Markup.Escape(name)}.[/]");
+                    $"  [grey50]Note: removed the stale '{topic}' topic from archived repo {Markup.Escape(name)}.[/]");
 
             if (repos.HealDenied)
                 AnsiConsole.MarkupLine(
-                    $"  [grey50]Note: an archived repo still carries the '{Topic}' topic, but the GitHub token can't edit topics " +
+                    $"  [grey50]Note: an archived repo still carries the '{topic}' topic, but the GitHub token can't edit topics " +
                     "(needs the classic 'repo' scope, or 'Administration: write' on a fine-grained token). It's still hidden from the roster.[/]");
 
             return result;
@@ -62,7 +65,7 @@ public static class TopicRepoSync
         catch (Exception ex) when (ex is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
             AnsiConsole.MarkupLine(
-                $"  [yellow]Note:[/] [grey50]couldn't refresh {Topic}-tagged repos from GitHub ({Markup.Escape(ex.Message)}); showing the full roster.[/]");
+                $"  [yellow]Note:[/] [grey50]couldn't refresh {topic}-tagged repos from GitHub ({Markup.Escape(ex.Message)}); showing the full roster.[/]");
             return null;
         }
     }

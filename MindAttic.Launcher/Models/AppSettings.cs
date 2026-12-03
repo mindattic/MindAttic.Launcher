@@ -36,6 +36,11 @@ public sealed class AppSettings
     [Setting("Never offer these repos", Group = "Projects", Order = 2, Help = "Repo folders startup discovery won't offer to add.")]
     public List<string>? DiscoveryIgnore { get; set; }
 
+    /// <summary>How long opening a CLI on a roster repo that isn't on this machine yet may spend cloning it (M.LNCH-T235).</summary>
+    [Setting("Clone time limit (minutes)", Group = "Projects", Order = 3,
+        Help = "Opening a CLI on a roster repo that isn't on this machine yet clones it first through clone-repo.ps1; a clone still running after this long is stopped and reported as failed.")]
+    public int CloneRepoTimeoutMinutes { get; set; } = 30;
+
     // ---- Backup (M.LNCH-T128; Azure SQL since M.LNCH-T137) ----
 
     /// <summary>

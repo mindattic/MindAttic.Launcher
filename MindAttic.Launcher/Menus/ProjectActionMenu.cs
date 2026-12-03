@@ -36,12 +36,7 @@ public sealed class ProjectActionMenu(
             switch (sel.Tag)
             {
                 case "run":
-                    if (!Directory.Exists(current.Path))
-                    {
-                        Screen.Notice($"[red]Path not found:[/] [grey50]{Markup.Escape(current.Path)}[/]");
-                        Screen.PressAnyKey();
-                        break;
-                    }
+                    if (!EnsureOnDisk(ref current)) break;
                     // Who this opens as was already decided for the whole session at Launcher startup
                     // (M.LNCH-T71): the tab just goes straight to that login, no question asked here.
                     Screen.Working();
@@ -57,12 +52,7 @@ public sealed class ProjectActionMenu(
                         Screen.PressAnyKey();
                         break;
                     }
-                    if (!Directory.Exists(current.Path))
-                    {
-                        Screen.Notice($"[red]Path not found:[/] [grey50]{Markup.Escape(current.Path)}[/]");
-                        Screen.PressAnyKey();
-                        break;
-                    }
+                    if (!EnsureOnDisk(ref current)) break;
                     wt.Open(wt.BuildRunCommandTab(current));
                     Screen.Notice($"[green]Started:[/] [cyan1]{Markup.Escape(current.Name)}[/] → {Markup.Escape(current.RunCommand!)}");
                     Thread.Sleep(800);
@@ -73,5 +63,37 @@ public sealed class ProjectActionMenu(
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// True when <paramref name="current"/> is on disk to start in. A roster repo that isn't on this machine yet is cloned
+    /// first through clone-repo.ps1 (M.LNCH-T235), its output shown as it goes, and joins the roster; a failed clone, or a
+    /// missing folder with no GitHub remote to clone from, is reported and nothing starts.
+    /// </summary>
+    private bool EnsureOnDisk(ref Project current)
+    {
+        if (Directory.Exists(current.Path) && !MissingRepoClone.NeedsClone(current.Path)) return true;
+        if (!MissingRepoClone.CanClone(current))
+        {
+            Screen.Notice($"[red]Path not found:[/] [grey50]{Markup.Escape(current.Path)}[/]");
+            Screen.PressAnyKey();
+            return false;
+        }
+
+        Screen.Header(current.Name, "Cloning");
+        AnsiConsole.MarkupLine($"  [cyan1]{Markup.Escape(current.Name)}[/] [grey50]is {MissingRepoClone.NotClonedNote}; cloning it to {Markup.Escape(current.Path)}…[/]");
+        AnsiConsole.WriteLine();
+        var error = MissingRepoClone.FromSettings(store.Load())
+            .Clone(current, line => AnsiConsole.MarkupLine($"  [grey50]{Markup.Escape(line)}[/]"));
+        if (error is not null)
+        {
+            Screen.Notice($"[red]Couldn't clone {Markup.Escape(current.Name)}:[/] [grey50]{Markup.Escape(error)}[/]");
+            Screen.PressAnyKey();
+            return false;
+        }
+
+        current = MissingRepoClone.Register(store, current);
+        Screen.Notice($"[green]Cloned[/] [cyan1]{Markup.Escape(current.Name)}[/][grey50]; starting the CLI there.[/]");
+        return true;
     }
 }

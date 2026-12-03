@@ -131,6 +131,7 @@ Exit codes:
 - `3`: provider process failed to start.
 - `4`: an explicit `--provider` key does not resolve to a configured provider.
 - `5`: `--account` isn't a signed-in per-CLI login.
+- `6`: `--path` is a roster repo not on this machine yet and cloning it failed (see [Repos not on this machine yet](#repos-not-on-this-machine-yet)).
 - `64`: neither `--name` nor `--path` given, or a `--resume` that is blank, not a session id, or on a non-Claude provider.
 
 `host` is what a Windows Terminal tab actually runs. The interactive menu never launches a provider directly; it always builds a `wt … -- MindAttic.Launcher.exe host …` command line via `WindowsTerminalLauncher` and lets `wt` fork the tab. The same `HostAgentCommand.Execute` path fires whether the tab was opened from the menu or by hand from a script.
@@ -260,6 +261,7 @@ On first run, if that Vault file does not yet exist, `SettingsStore` looks for a
 | `AgentProviders` | `List<AgentProvider>` | Configured provider list; empty or missing falls back to `AgentProviderRegistry.Defaults` at read time. Nothing is written to disk until a model edit materializes it. |
 | `Projects` | `List<Project>` | The roster: every managed repo. |
 | `DiscoveryIgnore` | `List<string>?` | Full paths of repos the user chose "never ask again" for during startup discovery. |
+| `CloneRepoTimeoutMinutes` | `int` | Clone time limit (minutes), default 30: how long cloning a repo that is not on this machine yet may run before it is stopped. |
 | `Extra` | `Dictionary<string, JsonElement>?` | `[JsonExtensionData]`: any top-level key this version does not model (for example a `"mobile"` block a sibling tool writes) round-trips through a save untouched. |
 
 `Project` (`MindAttic.Launcher/Models/Project.cs`) carries `Name`, `Repo`, `RepoUrl` (captured from `origin` at discovery time, not used by launch logic), `Path`, `Description`, `OpenWith` (detected `.slnx`/`.sln` filename), `RunCommand`, `TabAlias`, `TabColor`, `ColorScheme`, `SqlServer` and `Databases` (SQL Server backup targets), `SqliteDatabases` (SQLite backup targets — absolute paths or paths relative to `Path`), and its own `Extra` bag. It has no provider field.
@@ -331,6 +333,12 @@ Every project tab gets a `--tabColor` (a plain hex the tab strip renders) and op
 ### Roster topic filter
 
 The roster and the Discover Projects walkthrough only show repos tagged with the GitHub topic `wip` (`TopicRepoSync.Topic`). Tagging or untagging a repo on GitHub is how you move it into or out of the roster; untagging hides the project without deleting its settings entry. On every launch `Services/TopicRepoSync.cs` calls `GitHubTopicRepos` (`GET /user/repos`, paginated) with the GitHub token stored in Vault (set it in the Settings menu) and matches the result against each project's `RepoUrl`. If no token is set, or the fetch fails, the roster is shown unfiltered and a one-line notice explains why, so it never empties out silently.
+
+The topic, the GitHub owner and the workspace come from the machine's setup file, `%LOCALAPPDATA%\MindAttic\Setup\setup.json` (`{GitHubOwner, Topic, Workspace}`, read by `Services/SetupConfig.cs`). A missing file or field falls back to `mindattic`, `wip` and the workspace root.
+
+### Repos not on this machine yet
+
+A repo tagged with the setup topic under the setup owner that is neither in the roster nor on disk (no folder, or an empty one) is still listed in Open Project Tab, described "not on this machine yet" (`Services/MissingRepoClone.cs`). Start Editing or Run Command on such a repo, or on a roster project whose folder is missing, clones it first through `<workspace>\mindattic-agent-standard\clone-repo.ps1 -Repo <owner>/<folder> -WorkspaceRoot <parent> -Topic <topic> -NoRestartLauncher` (never a bare `git clone`), showing the script's output as it runs, adds it to the roster, then starts the CLI there. `host --path <dir>` does the same before starting the CLI, and exits `6` when the clone fails. A missing script, a non-zero exit, a clone still running after the Clone time limit (minutes) setting (default 30; it is then stopped), or a script that succeeds but leaves the folder empty is reported, and nothing starts.
 
 Archived repos are never in the roster, even if they still carry the topic (GitHub keeps topics after a repo is archived). When the launcher finds one, it removes the stale topic on GitHub and prints a note. That cleanup needs a token that can edit topics (the classic `repo` scope, or `Administration: write` on a fine-grained token). With a read-only token, the launcher stops after the first refusal, prints a note saying the token can't edit topics, and still hides the repo.
 
