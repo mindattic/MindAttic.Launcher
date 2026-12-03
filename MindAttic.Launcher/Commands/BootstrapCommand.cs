@@ -22,11 +22,11 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--workspace-root <PATH>")]
-        [Description(@"Workspace root to clone repos into (default: D:\Projects\MindAttic, prompted if not passed).")]
+        [Description(@"Workspace root to clone repos into (default: the one setup chose, e.g. D:\Projects\MindAttic, prompted if not passed).")]
         public string? WorkspaceRoot { get; init; }
 
         [CommandOption("--from <FOLDER>")]
-        [Description(@"Dated backup folder to restore from (default: the newest one reachable under R:\Backup\MindAttic).")]
+        [Description(@"Dated backup folder to restore from (default: the newest one reachable under <Temp folder>\Backup\MindAttic, e.g. R:\Backup\MindAttic).")]
         public string? From { get; init; }
 
         [CommandOption("--skip-optional")]
@@ -91,7 +91,7 @@ public sealed class BootstrapCommand : Command<BootstrapCommand.Settings>
     {
         var workspaceRoot = settings.WorkspaceRoot;
         if (string.IsNullOrWhiteSpace(workspaceRoot))
-            workspaceRoot = AnsiConsole.Ask("Workspace root?", @"D:\Projects\MindAttic");
+            workspaceRoot = AnsiConsole.Ask("Workspace root?", SetupConfig.Current.Workspace);
         return Run(workspaceRoot, settings, Seams.Real());
     }
 

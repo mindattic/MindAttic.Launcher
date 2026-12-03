@@ -15,7 +15,7 @@ public static class TopicRepoSync
 {
     /// <summary>The GitHub topic that marks a repo as part of the active roster, unless the machine's
     /// <see cref="SetupConfig"/> names another.</summary>
-    public const string Topic = "wip";
+    public const string Topic = SetupConfig.DefaultTopic;
 
     /// <summary>
     /// Heals the RepoUrl (and local origin) of projects whose GitHub repo was renamed, so the tagged

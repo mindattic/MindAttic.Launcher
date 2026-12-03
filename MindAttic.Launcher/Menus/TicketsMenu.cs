@@ -98,13 +98,14 @@ public sealed class TicketsMenu(string workspaceRoot)
 
     private static string Count(int n) => n == 0 ? "[grey]0[/]" : $"[yellow]{n}[/]";
 
-    internal static string GitHubCell(RepoStatus s, IReadOnlyDictionary<string, GitHubRepoInfo>? github)
+    internal static string GitHubCell(RepoStatus s, IReadOnlyDictionary<string, GitHubRepoInfo>? github, string? topic = null)
     {
+        topic ??= SetupConfig.Current.Topic;
         if (s.Error is not null) return "[red]git error[/]";
         if (s.GitHubSlug is null) return "[red]no GitHub remote[/]";
         if (github is null) return "[grey]?[/]";
         if (!github.TryGetValue(s.GitHubSlug, out var info)) return "[red]not found[/]";
         if (info.Archived) return "[grey]archived[/]";
-        return info.HasTopic(GitHubRepoIndex.WorkInProgressTopic) ? "[green]wip[/]" : "[yellow]untagged[/]";
+        return info.HasTopic(topic) ? $"[green]{Markup.Escape(topic)}[/]" : "[yellow]untagged[/]";
     }
 }

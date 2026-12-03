@@ -27,7 +27,7 @@
         %APPDATA%\MindAttic\MindAttic.Launcher\settings.json - an existing
         install is never touched).
       - Runs run.ps1 -Redeploy to publish Debug and Release to
-        R:\MindAttic\Apps\MindAttic.Launcher\{Debug,Release} (M.LNCH-T145).
+        <Temp folder>\MindAttic\Apps\MindAttic.Launcher\{Debug,Release}, e.g. under R:\ (M.LNCH-T145).
       - If a GitHub token was given, runs 'adopt-repos' to save it and tag
         every repo it can see as 'wip'.
       - Creates the Desktop shortcut, if asked for.
@@ -52,7 +52,11 @@ $ErrorActionPreference = 'Stop'
 $repo      = $PSScriptRoot
 $deployPs1 = Join-Path $repo 'run.ps1'
 $slnx      = Join-Path $repo 'MindAttic.Launcher.slnx'
-$deployDir = 'R:\MindAttic\Apps\MindAttic.Launcher\Release'
+$pathsPs1  = Join-Path (Split-Path -Parent $repo) 'mindattic-agent-standard\shared\paths.ps1'
+$appsRoot  = if (Test-Path -LiteralPath $pathsPs1) { . $pathsPs1; Get-MindAtticApps }
+             elseif ($env:MINDATTIC_TEMP) { Join-Path $env:MINDATTIC_TEMP 'MindAttic\Apps' }
+             else { 'R:\MindAttic\Apps' }
+$deployDir = Join-Path $appsRoot 'MindAttic.Launcher\Release'
 $exeName   = 'MindAttic.Launcher.exe'
 
 function Write-Step([string]$text) { Write-Host "`n== $text ==" -ForegroundColor Cyan }

@@ -43,13 +43,14 @@ public sealed class AdoptReposCommand : Command<AdoptReposCommand.Settings>
 
         try
         {
+            var topic = SetupConfig.Current.Topic;
             var client = new GitHubTopicRepos();
-            var result = client.AdoptAllAsync(token, TopicRepoSync.Topic).GetAwaiter().GetResult();
+            var result = client.AdoptAllAsync(token, topic).GetAwaiter().GetResult();
 
             AnsiConsole.MarkupLine(result.Tagged > 0
-                ? $"[green]Tagged {result.Tagged} repo(s) as '{TopicRepoSync.Topic}'[/]" +
+                ? $"[green]Tagged {result.Tagged} repo(s) as '{topic}'[/]" +
                   (result.AlreadyTagged > 0 ? $" [grey50]({result.AlreadyTagged} already tagged)[/]." : ".")
-                : $"[grey50]Nothing to tag — {result.AlreadyTagged} repo(s) already carry '{TopicRepoSync.Topic}'.[/]");
+                : $"[grey50]Nothing to tag — {result.AlreadyTagged} repo(s) already carry '{topic}'.[/]");
 
             foreach (var name in result.Failed)
                 AnsiConsole.MarkupLine($"  [yellow]Couldn't tag {Markup.Escape(name)}[/]");

@@ -12,8 +12,9 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class ExePath
 {
-    /// <summary>Where the Release (self-contained single-file) Launcher is deployed, under the shared R:\MindAttic\Apps root (M.LNCH-T145).</summary>
-    public const string DeployDir = @"R:\MindAttic\Apps\MindAttic.Launcher\Release";
+    /// <summary>Where the Release (self-contained single-file) Launcher is deployed, under the shared
+    /// <see cref="SetupConfig.AppsRoot"/> (M.LNCH-T145, M.LNCH-T238).</summary>
+    public static string DeployDir => Path.Combine(SetupConfig.Current.AppsRoot, "MindAttic.Launcher", "Release");
 
     /// <summary>
     /// File run.ps1 writes next to the deployed exe, holding the source repo's
@@ -42,16 +43,17 @@ public static class ExePath
 
     /// <summary>
     /// The directory under which every MindAttic project repo lives (e.g.
-    /// <c>D:\Projects\MindAttic</c>) — the parent of <see cref="RepoRoot"/>.
-    /// Falls back to the historical path when the repo can't be found.
+    /// <c>D:\Projects\MindAttic</c>), as setup chose it (<see cref="SetupConfig.Workspace"/>).
     /// </summary>
-    public static string WorkspaceRoot
+    public static string WorkspaceRoot => SetupConfig.Current.Workspace;
+
+    /// <summary>The parent of <see cref="RepoRoot"/>, or null when the repo can't be found.</summary>
+    public static string? RepoParent
     {
         get
         {
             var root = FindRepoRoot();
-            if (root is null) return @"D:\Projects\MindAttic";
-            return Path.GetDirectoryName(root) ?? root;
+            return root is null ? null : Path.GetDirectoryName(root) ?? root;
         }
     }
 

@@ -15,17 +15,12 @@ public sealed class SettingsStore
     // Legacy file that the original PowerShell scripts read from. Used as a
     // one-time seed source if the Vault settings.json is missing on first run.
     // Resolved at runtime from the repo root so the seed still works when the
-    // checkout isn't on D:\ — falls back to the historical D:\ path when no
-    // repo root is detectable (e.g. running the published exe in isolation).
+    // checkout isn't on D:\ — falls back to the workspace root when no repo
+    // root is detectable (e.g. running the published exe in isolation).
     public static string DefaultLegacySettingsPath { get; } = ResolveLegacySettingsPath();
 
-    private static string ResolveLegacySettingsPath()
-    {
-        var root = ExePath.RepoRoot;
-        return root is null
-            ? @"D:\Projects\MindAttic\settings.json"
-            : Path.Combine(root, "settings.json");
-    }
+    private static string ResolveLegacySettingsPath() =>
+        Path.Combine(ExePath.RepoRoot ?? ExePath.WorkspaceRoot, "settings.json");
 
     private static readonly JsonSerializerOptions LegacyReadOptions = new()
     {

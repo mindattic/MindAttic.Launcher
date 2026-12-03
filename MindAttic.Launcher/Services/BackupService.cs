@@ -6,14 +6,14 @@ namespace MindAttic.Launcher.Services;
 public sealed record BackupResult(bool Ok, int RobocopyExitCode, TimeSpan Elapsed, string TargetFolder, long BytesCopied = 0, string Output = "");
 
 /// <summary>
-/// robocopy-backed backup of <c>D:\Projects\MindAttic</c> →
-/// <c>R:\Backup\MindAttic\&lt;yyyy-MM-dd&gt;[_a..z]</c>. Includes the exclude
+/// robocopy-backed backup of the workspace root (e.g. <c>D:\Projects\MindAttic</c>) →
+/// <c>&lt;Temp folder&gt;\Backup\MindAttic\&lt;yyyy-MM-dd&gt;[_a..z]</c> (e.g. under <c>R:\</c>). Includes the exclude
 /// lists and the dated-folder allocator with letter-suffix collision handling.
 /// </summary>
 public sealed class BackupService
 {
-    public const string DefaultSource     = @"D:\Projects\MindAttic";
-    public const string DefaultBackupBase = @"R:\Backup\MindAttic";
+    public static string DefaultSource     => SetupConfig.Current.Workspace;
+    public static string DefaultBackupBase => Path.Combine(SetupConfig.Current.TempFolder, "Backup", "MindAttic");
 
     public static readonly string[] ExcludeDirs =
     [
