@@ -90,6 +90,38 @@ public sealed class SetupConfigTests
         Assert.That(setup.TempFolder, Is.EqualTo(@"T:\Temp"));
     }
 
+    [Test]
+    public void Release_folder_defaults_to_temp_apps()
+    {
+        File.WriteAllText(file, """{ "TempFolder": "T:\\" }""");
+        var setup = SetupConfig.Load(file, Workspace, NoEnvironment);
+        Assert.That(setup.ReleaseFolder, Is.EqualTo(@"T:\Apps"));
+        Assert.That(setup.ReleaseAppFolder("MindAttic.Launcher"), Is.EqualTo(@"T:\Apps\MindAttic.Launcher"));
+    }
+
+    [Test]
+    public void Release_folder_without_a_file_is_R_Apps() =>
+        Assert.That(SetupConfig.Load(file, Workspace, NoEnvironment).ReleaseFolder, Is.EqualTo(@"R:\Apps"));
+
+    [Test]
+    public void Release_folder_reads_the_file()
+    {
+        File.WriteAllText(file, """{ "TempFolder": "T:\\", "ReleaseFolder": "F:\\Builds\\" }""");
+        Assert.That(SetupConfig.Load(file, Workspace, NoEnvironment).ReleaseFolder, Is.EqualTo(@"F:\Builds"));
+    }
+
+    [Test]
+    public void Release_environment_variable_wins_over_the_file()
+    {
+        File.WriteAllText(file, """{ "ReleaseFolder": "F:\\Builds" }""");
+        var setup = SetupConfig.Load(file, Workspace, name => name == SetupConfig.ReleaseVariable ? @"G:\" : null);
+        Assert.That(setup.ReleaseFolder, Is.EqualTo(@"G:\"));
+    }
+
+    [Test]
+    public void ReleaseAppFolder_requires_a_repo() =>
+        Assert.Throws<ArgumentException>(() => SetupConfig.Load(file, Workspace, NoEnvironment).ReleaseAppFolder(" "));
+
     [TestCase(@"R:", @"R:\")]
     [TestCase(@" R:\ ", @"R:\")]
     [TestCase(@"D:\Projects\MindAttic\", @"D:\Projects\MindAttic")]
