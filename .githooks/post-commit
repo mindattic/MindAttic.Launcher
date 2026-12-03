@@ -1,0 +1,5 @@
+#!/bin/sh
+# mindattic-commit-lock
+d="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+[ -f "$d/mindattic-agent-standard/shared/hooks/post-commit" ] || d="$(dirname "$d")"
+exec sh "$d/mindattic-agent-standard/shared/hooks/post-commit" "$@"

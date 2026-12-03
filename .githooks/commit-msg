@@ -1,3 +1,5 @@
 #!/bin/sh
 # mindattic-commit-msg
-exec sh "D:/Projects/MindAttic/mindattic-agent-standard/shared/hooks/commit-msg" "$@"
+d="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
+[ -f "$d/mindattic-agent-standard/shared/hooks/commit-msg" ] || d="$(dirname "$d")"
+exec sh "$d/mindattic-agent-standard/shared/hooks/commit-msg" "$@"
