@@ -15,7 +15,7 @@ open per-project agent CLIs (hosted by the Orchestrator), commit and sync repos 
 
 ## 2. The milestone: MindAttic.Launcher on R:, local-only {#milestone}
 - **Milestone:** MS-76, "Launcher runs from R: with a local-only backup and correct agent credentials"
-- **Published means:** internal tool, installed at `R:\MindAttic\Apps\MindAttic.Launcher\{Debug,Release}` by
+- **Published means:** internal tool, installed at `R:\Apps\MindAttic.Launcher` by
   `run.ps1`; the Orchestrator and the Launcher.NightlyBackup job start the Release copy.
 - **The natural stopping point:** the R: cutover is finished (no C: copy left), the nightly backup no longer
   depends on Azure (decommissioned 2026-11-26), every agent CLI gets the right credentials when launched or moved
@@ -24,7 +24,7 @@ open per-project agent CLIs (hosted by the Orchestrator), commit and sync repos 
 
 ## 3. Done when (acceptance checks)
 1. build — `MindAttic.Launcher.slnx` builds clean on main.
-2. exists — `R:\MindAttic\Apps\MindAttic.Launcher\Release\MindAttic.Launcher.exe`, and `C:\Apps\MindAttic.Launcher`
+2. exists — `R:\Apps\MindAttic.Launcher\MindAttic.Launcher.exe`, and `C:\Apps\MindAttic.Launcher`
    does not exist.
 3. harness — `MindAttic.Launcher.exe backup` completes with no Azure step and no error.
 4. signoff — the owner opens a project tab for Claude and for Codex from the Launcher and both start signed in.

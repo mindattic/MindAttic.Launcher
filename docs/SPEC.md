@@ -16,7 +16,7 @@ MindAttic.Launcher is the owner's single Windows binary for running the MindAtti
 plus `host`, `commit`, `backup`, `restore` and `bootstrap` commands. It opens any project in an agent CLI (Claude,
 Codex, Gemini, Kimi) as an Orchestrator-hosted tab signed in as the right person, commits and pushes repos, backs the
 workspace up every night (files, SQL Server, SQLite, `%APPDATA%\MindAttic`), restores that backup, and sets up a new
-machine from nothing. The finished product does all of that from `R:\MindAttic\Apps\MindAttic.Launcher`, with no
+machine from nothing. The finished product does all of that from `R:\Apps\MindAttic.Launcher`, with no
 Azure dependency, and every menu flow and exit code is covered by a test.
 
 ## 2. Scope boundary

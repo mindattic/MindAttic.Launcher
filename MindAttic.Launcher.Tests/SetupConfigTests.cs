@@ -56,7 +56,7 @@ public sealed class SetupConfigTests
         File.WriteAllText(file, """{ "TempFolder": "T:\\" }""");
         var setup = SetupConfig.Load(file, Workspace, NoEnvironment);
         Assert.That(setup.TempFolder, Is.EqualTo(@"T:\"));
-        Assert.That(setup.AppsRoot, Is.EqualTo(@"T:\MindAttic\Apps"));
+        Assert.That(setup.ReleaseFolder, Is.EqualTo(@"T:\Apps"));
     }
 
     [Test]
@@ -64,7 +64,7 @@ public sealed class SetupConfigTests
     {
         var setup = SetupConfig.Load(file, Workspace, NoEnvironment);
         Assert.That(setup.TempFolder, Is.EqualTo(@"R:\"));
-        Assert.That(setup.AppsRoot, Is.EqualTo(@"R:\MindAttic\Apps"));
+        Assert.That(setup.ReleaseFolder, Is.EqualTo(@"R:\Apps"));
     }
 
     [Test]

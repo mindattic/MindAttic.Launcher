@@ -11,18 +11,17 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class TermHostLauncher
 {
-    public const string InstallDir = @"C:\Apps\MindAttic.Orchestrator";
     public const string HostPathVariable = "MINDATTIC_TERMHOST";
     public const string BillingVariable = "MINDATTIC_CLAUDE_BILLING";
     public const string FolderName = "TermHost";
     public const string ExeName = "MindAttic.Orchestrator.TermHost.exe";
     public const string StartedMessage = "Started in the background; it will appear in the Orchestrator dashboard.";
 
-    /// <summary>The install folders to look in, in the Orchestrator's order: <c>C:\Apps</c>, then
-    /// <c>%LOCALAPPDATA%\Programs\MindAttic.Orchestrator</c> (where its installer puts it without rights to C:\Apps).</summary>
+    /// <summary>The install folders to look in, in the Orchestrator's order: its folder in the Release folder
+    /// (<c>&lt;Release folder&gt;\MindAttic.Orchestrator</c>, MAT-T550), then <c>%LOCALAPPDATA%\Programs\MindAttic.Orchestrator</c>.</summary>
     public static IReadOnlyList<string> InstallDirs()
     {
-        var dirs = new List<string> { InstallDir };
+        var dirs = new List<string> { SetupConfig.Current.ReleaseAppFolder("MindAttic.Orchestrator") };
         if (Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) is { Length: > 0 } local)
             dirs.Add(Path.Combine(local, "Programs", "MindAttic.Orchestrator"));
         return dirs;

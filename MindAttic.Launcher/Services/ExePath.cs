@@ -12,9 +12,9 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class ExePath
 {
-    /// <summary>Where the Release (self-contained single-file) Launcher is deployed, under the shared
-    /// <see cref="SetupConfig.AppsRoot"/> (M.LNCH-T145, M.LNCH-T238).</summary>
-    public static string DeployDir => Path.Combine(SetupConfig.Current.AppsRoot, "MindAttic.Launcher", "Release");
+    /// <summary>Where the Release (self-contained single-file) Launcher is deployed: its flat folder in the shared
+    /// Release folder, <see cref="SetupConfig.ReleaseAppFolder"/> (M.LNCH-T145, M.LNCH-T238, MAT-T550).</summary>
+    public static string DeployDir => SetupConfig.Current.ReleaseAppFolder("MindAttic.Launcher");
 
     /// <summary>
     /// File run.ps1 writes next to the deployed exe, holding the source repo's

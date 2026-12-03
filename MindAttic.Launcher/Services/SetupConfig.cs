@@ -27,11 +27,6 @@ public sealed record SetupConfig(string GitHubOwner, string Topic, string Worksp
     /// <summary>This machine's setup, read once per process.</summary>
     public static SetupConfig Current => current.Value;
 
-    /// <summary>
-    /// Where deployed apps lived before MAT-T550: <c>&lt;TempFolder&gt;\MindAttic\Apps\&lt;repo&gt;\{Debug,Release}</c>.
-    /// Superseded by <see cref="ReleaseFolder"/>; kept until the apps are migrated.
-    /// </summary>
-    public string AppsRoot => Path.Combine(TempFolder, "MindAttic", "Apps");
 
     private string? releaseFolder;
 

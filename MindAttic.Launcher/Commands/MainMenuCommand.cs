@@ -225,15 +225,15 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
     }
 
     /// <summary>
-    /// Opens the orchestrator dashboard where it installs itself (C:\Apps, or per-user Programs when
-    /// C:\Apps isn't writable). It's a separate app, so it opens beside this menu, not in a tab.
+    /// Opens the orchestrator dashboard where it's deployed (its folder in the Release folder, MAT-T550, or per-user
+    /// Programs). It's a separate app, so it opens beside this menu, not in a tab.
     /// </summary>
     private static void OpenOrchestrator()
     {
         // M.ORCH-T844 renamed the dashboard to MindAttic.Orchestrator.Desktop.exe; the old name is only a legacy fallback.
         var dirs = new[]
         {
-            @"C:\Apps\MindAttic.Orchestrator",
+            SetupConfig.Current.ReleaseAppFolder("MindAttic.Orchestrator"),
             Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs", "MindAttic.Orchestrator"),
         };
         var exe = new[] { "MindAttic.Orchestrator.Desktop.exe", "MindAttic.Orchestrator.exe" }
@@ -260,7 +260,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
     private static void RedeployInNewTab(WindowsTerminalLauncher wt, AccountScope? scope)
     {
         // We don't republish in-process: this menu usually runs from the deployed exe
-        // in R:\MindAttic\Apps\MindAttic.Launcher\Release, which Windows locks while it runs. Instead
+        // in R:\Apps\MindAttic.Launcher (ExePath.DeployDir), which Windows locks while it runs. Instead
         // run run.ps1 -WaitPid in a fresh tab; it waits for THIS process to exit,
         // force-rebuilds, then runs the fresh exe (and refuses to launch a stale one
         // if the build fails). We return 0 right after, so this tab closes.
