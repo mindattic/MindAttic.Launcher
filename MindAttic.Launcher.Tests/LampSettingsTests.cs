@@ -112,6 +112,16 @@ public class LampSettingsTests
     }
 
     [Test]
+    public void Setting_CloneRepoTimeoutMinutes_ImportsAndRoundTrips()
+    {
+        WriteToday("""{ "cloneRepoTimeoutMinutes": 12 }""");
+        var store = Store();
+        Assert.That(store.Load().CloneRepoTimeoutMinutes, Is.EqualTo(12));
+        store.Update(s => s.CloneRepoTimeoutMinutes = 45);
+        Assert.That(store.Load().CloneRepoTimeoutMinutes, Is.EqualTo(45));
+    }
+
+    [Test]
     public void Setting_BackupAzureSqlWakeTimeoutSeconds_ImportsAndRoundTrips()
     {
         WriteToday("""{ "backupAzureSqlWakeTimeoutSeconds": 123 }""");
@@ -193,7 +203,7 @@ public class LampSettingsTests
     public void ManifestShowsCollectionsWithTheirFieldsAndHidesExtensionData()
     {
         var m = SettingsManifestBuilder.Build<AppSettings>();
-        Assert.That(m.Fields.Select(f => f.Property), Is.EquivalentTo(new[] { "windowsTerminalSettingsPath", "agentProviders", "projects", "discoveryIgnore",
+        Assert.That(m.Fields.Select(f => f.Property), Is.EquivalentTo(new[] { "windowsTerminalSettingsPath", "agentProviders", "projects", "discoveryIgnore", "cloneRepoTimeoutMinutes",
             "backupAzureSqlWakeTimeoutSeconds", "backupUploadEnabled", "backupUploadStorageAccount", "backupUploadContainer", "backupUploadKeepNights", "backupUploadTimeoutHours", "backupUploadProgressMinutes" }));
         var projects = m.Fields.Single(f => f.Property == "projects");
         Assert.That(projects.Kind, Is.EqualTo(SettingKind.Collection));
