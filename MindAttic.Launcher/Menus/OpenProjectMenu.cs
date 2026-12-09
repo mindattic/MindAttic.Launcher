@@ -8,6 +8,7 @@ namespace MindAttic.Launcher.Menus;
 public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry providers, WindowsTerminalLauncher wt, IReadOnlySet<string>? tagged = null)
 {
     private const string GeneralPromptTag = "general";
+    private const string SearchTag = "search";
 
     /// <summary>Tags a row that descends into a sub-level rather than opening a project.</summary>
     private sealed record GroupTag(string Segment);
@@ -30,13 +31,16 @@ public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry p
                 .OrderBy(p => p.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             var entries = ProjectTree.Level(sortedProjects, path);
+            var ship = ShipTargets.Load();
 
             var items = new List<MenuItem>();
             if (path.Count == 0)
             {
                 items.Add(new MenuItem { Name = "General Prompt", Description = "open a CLI at the MindAttic workspace root (every project in context)", Tag = GeneralPromptTag });
             }
-            items.AddRange(entries.Select((e, i) => ToMenuItem(e, spacerBefore: path.Count == 0 && i == 0)));
+            // Search jumps straight to a repo anywhere in the hierarchy (M.LNCH-T253).
+            items.Add(new MenuItem { Name = "Search…", Description = $"type part of a name to find it among all {sortedProjects.Count} repos", Tag = SearchTag });
+            items.AddRange(entries.Select((e, i) => ToMenuItem(e, ship, spacerBefore: i == 0)));
 
             Screen.Header(new[] { "Open Project Tab" }.Concat(path).ToArray());
 
@@ -63,6 +67,12 @@ public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry p
                     continue;
                 }
 
+                if (sel.Tag is string searchTag && searchTag == SearchTag)
+                {
+                    if (Search(sortedProjects, ship) is { } found) OpenProject(found, ship);
+                    continue;
+                }
+
                 if (sel.Tag is GroupTag group)
                 {
                     indexStack.Push(result.Index);
@@ -71,20 +81,65 @@ public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry p
                     continue;
                 }
 
-                var project = (Project)sel.Tag!;
-                // Provider is an ephemeral, per-launch choice — nothing is
-                // persisted. Esc/Back from the picker just returns here.
-                var provider = PickProvider(project.Name, project.Name);
-                if (provider is null) continue;
-
-                new ProjectActionMenu(store, wt, project, provider).Run();
+                OpenProject((Project)sel.Tag!, ship);
                 continue;
             }
         }
     }
 
+    private void OpenProject(Project project, ShipTargets ship)
+    {
+        // Provider is an ephemeral, per-launch choice — nothing is
+        // persisted. Esc/Back from the picker just returns here.
+        var provider = PickProvider(project.Name, project.Name);
+        if (provider is null) return;
+
+        new ProjectActionMenu(store, wt, project, provider, ship).Run();
+    }
+
+    /// <summary>
+    /// Asks for part of a name and lists every repo whose full name contains it, wherever it sits in the hierarchy
+    /// (M.LNCH-T253). One match opens straight away; none says so and returns.
+    /// </summary>
+    private static Project? Search(IReadOnlyList<Project> projects, ShipTargets ship)
+    {
+        Screen.Header("Open Project Tab", "Search");
+        string text;
+        try
+        {
+            text = AnsiConsole.Prompt(new TextPrompt<string>("  Name contains [grey50](blank to cancel)[/]:").AllowEmpty()).Trim();
+        }
+        catch (InvalidOperationException) { return null; }
+        if (text.Length == 0) return null;
+
+        var terms = text.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var matches = projects
+            .Where(p => terms.All(t => p.Name.Contains(t, StringComparison.OrdinalIgnoreCase)
+                                    || (p.TabAlias?.Contains(t, StringComparison.OrdinalIgnoreCase) ?? false)))
+            .ToList();
+        if (matches.Count == 0)
+        {
+            Screen.Notice($"[yellow]No repo matches[/] [cyan1]{Markup.Escape(text)}[/].");
+            Screen.PressAnyKey();
+            return null;
+        }
+        if (matches.Count == 1) return matches[0];
+
+        Screen.Header("Open Project Tab", $"Search: {text}");
+        var items = matches.Select(p => new MenuItem { Name = p.Name, Description = Describe(p, ship), Tag = p }).ToList();
+        return Menu.Prompt($"{matches.Count} repos match:", items)?.Tag as Project;
+    }
+
+    /// <summary>"app · description": the repo's kind from workspace-repos.json in front of its own description.</summary>
+    private static string Describe(Project p, ShipTargets ship)
+    {
+        var kind = ship.KindOf(p.Name);
+        var desc = p.Description ?? "";
+        return kind is null ? desc : desc.Length == 0 ? kind : $"{kind} · {desc}";
+    }
+
     /// <summary>A trailing disclosure marker (▸) is the only thing that tells a group row apart from a project row.</summary>
-    private static MenuItem ToMenuItem(ProjectTree.Entry entry, bool spacerBefore) => entry switch
+    private static MenuItem ToMenuItem(ProjectTree.Entry entry, ShipTargets ship, bool spacerBefore) => entry switch
     {
         ProjectTree.GroupEntry g => new MenuItem
         {
@@ -96,7 +151,7 @@ public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry p
         ProjectTree.ProjectEntry p => new MenuItem
         {
             Name = p.Name,
-            Description = p.Project.Description ?? "",
+            Description = Describe(p.Project, ship),
             Tag = p.Project,
             SpacerBefore = spacerBefore
         },
