@@ -40,8 +40,10 @@ commit/push repos, and back the workspace up.
 - NOT a phone/iPad web terminal. That role belongs to the sibling **MindAttic.Mobile** repo — a
   WebSocket + xterm.js bridge that streams a Windows terminal session to a mobile browser. This
   repo only manages launching agents and orchestrating the workspace.
-- NOT a deploy engine. Deploys belong to the sibling **MindAttic.Deploy** repo
-  (`MindAttic.Deploy.exe all`); this repo owns no FTP pipeline or per-project deploy state, and has
+- NOT a deploy engine. It is the front door to shipping (M.LNCH-T247): its Release and Publish rows
+  start the shared release-app script (what `/release` runs), the sibling **MindAttic.Deploy** repo
+  (`MindAttic.Deploy site|app --slug`, `all`) or a `/publish` agent tab for a mod, each in its own tab.
+  The pipelines stay theirs: this repo owns no build/FTP pipeline or per-project deploy state, and has
   no web deploy of its own: its project page is its GitHub README
   (https://github.com/mindattic/MindAttic.Launcher).
 - NOT cross-platform. It targets `net10.0-windows` / `win-x64` and depends on Windows Terminal (`wt`),
@@ -193,7 +195,8 @@ scheme with that name already exists — never duplicating or clobbering the use
 (`Services/WindowsTerminalSchemes.cs`.)
 
 ### {#M.LNCH-LAW-5} Orchestration only; no agent, no LLM here.
-This binary launches and hosts agents; deploys are run from MindAttic.Deploy itself. No code path links
+This binary launches and hosts agents; deploys are run by MindAttic.Deploy and `release-app.ps1`, which the
+Release and Publish rows only start (`Services/ShipTargets.cs`). No code path links
 an LLM SDK, makes an LLM API call, or owns an FTP/deploy pipeline; spawning an agent CLI that itself
 talks to an LLM is orchestration, not an LLM call. (`Commands/HostAgentCommand.cs`.)
 

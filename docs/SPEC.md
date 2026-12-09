@@ -28,6 +28,8 @@ Azure dependency, and every menu flow and exit code is covered by a test.
 - Roster (GitHub repos tagged `wip`, plus the GunGreenEyes root), discovery, tab colours and schemes.
 - Settings and keys kept in MindAttic.Vault; per-person logins and provider keys at launch.
 - Header status (usage, pace, version, freshness), a Tickets menu, and the R: run menu.
+- Shipping as a front door: per project and for the whole workspace, Release (local) and Publish (online) start
+  `release-app.ps1`, MindAttic.Deploy or a `/publish` agent tab (E13).
 ### 2.2 Never in the product
 - Creating new GitHub repos from the Launcher (M.LNCH-T120): new repos go through
   `mindattic-agent-standard/clone-repo.ps1`.
@@ -37,7 +39,8 @@ Azure dependency, and every menu flow and exit code is covered by a test.
 - Generic cleanup or bughunt sweeps as tickets (M.LNCH-T123, T143).
 - Tab lifecycle the Orchestrator owns, such as reopening a closed Launcher tab (M.LNCH-T101), and the desktop-pin
   watcher (removed in d2b6479, M.LNCH-T140).
-- An LLM call, deploy pipeline or FTP code of its own (M.LNCH-LAW-5), and a phone web terminal.
+- An LLM call, deploy pipeline or FTP code of its own (M.LNCH-LAW-5), and a phone web terminal. Starting the
+  pipelines other repos own (E13) is in the product; reimplementing them is not.
 - Cross-platform support: it is `net10.0-windows` only.
 
 ## 3. Users and roles
@@ -152,6 +155,23 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
   Acceptance: Given an OpenAI key in Vault, when a Codex tab launches, then `OPENAI_API_KEY` is set.
 #### F10.2 Login moves carry the token — M.LNCH-T159 — MS-76
 - **A restart-resume onto another login switches the OAuth token** — M.LNCH-T70 (task)
+
+### E13. The Launcher is the front door — M.LNCH-T247 — owner request 2026-12-09 (950)
+#### F13.1 Ship a project from its menu — M.LNCH-T248
+- **S13.1.1 Ship targets resolved per repo** — M.LNCH-T249
+  Acceptance: Given workspace-repos.json, MindAttic.Deploy's projects.json and a repo's mod configs, when the repo is
+  looked up, then its kind, its Deploy sites/apps (sourceDir inside the repo) and whether it is a mod are known.
+- **S13.1.2 Release and Publish rows** — M.LNCH-T250
+  Acceptance: Given an app, its action screen offers Release and Release (dry run); a repo with Deploy entries offers
+  Publish <slug> (asking Dry run or Publish first); a mod offers Publish mod, which opens an agent tab running `/publish`.
+- **S13.1.3 Release & Publish main menu** — M.LNCH-T251
+  Acceptance: Given the main menu, Release & Publish offers Release all (and dry run), Publish all sites and apps,
+  and Publish one, each started in its own tab.
+#### F13.2 Find a repo fast — M.LNCH-T252
+- **S13.2.1 Kind labels and search** — M.LNCH-T253
+  Acceptance: Given Open Project Tab, each project row shows its kind, and Search lists every repo whose name contains
+  the typed words, wherever it sits in the dot-named hierarchy; one match opens straight away.
+#### F13.3 Canon names shipping — M.LNCH-T254
 
 (E11 "Docs current", M.LNCH-T160, was a bucket and is dissolved: its features moved into E8, MAT-T462.)
 

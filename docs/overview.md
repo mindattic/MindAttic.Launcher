@@ -8,6 +8,7 @@ One Windows console for a whole workspace of repos: open any project in a colore
  MindAttic.Launcher                       (interactive menu, items from MainMenuCommand.cs)
 
  > Open Project Tab              select a project, then pick which agent CLI to open it with
+   Release & Publish             release apps locally, publish sites, apps and mods online
    Commit and sync               commit and push changes per project or across all
    Tickets                       open tickets, repo status and ticket-log checks across the workspace
    Backup                        back up MindAttic to R:\Backup\MindAttic
@@ -344,7 +345,16 @@ Archived repos are never in the roster, even if they still carry the topic (GitH
 
 ## Deploys
 
-The Launcher has no deploy menu item or sub-command; run MindAttic.Deploy directly (`MindAttic.Deploy.exe all`, or its interactive menu). This repo itself has no web deploy: this GitHub README is the project page. This binary owns no FTP pipeline and no per-project deploy state ([M.LNCH-LAW-5](BIBLE.md#M.LNCH-LAW-5)); deploying is, and will remain, MindAttic.Deploy's job.
+The Launcher is the front door to shipping (M.LNCH-T247), but owns no pipeline ([M.LNCH-LAW-5](BIBLE.md#M.LNCH-LAW-5)). `Services/ShipTargets.cs` works out what each repo can ship and starts the engine that owns it, in its own tab:
+
+| Where | Row | Runs |
+|---|---|---|
+| Open Project Tab → a project | Release / Release (dry run) | `<workspace>\MindAttic.Agency\shared\release-app.ps1 -Repo <name> [-DryRun]` (else the `mindattic-agent-standard\shared` copy): the `/release` script, building into `<Release folder>\<repo>`. Offered for repos whose `docs\workspace-repos.json` kind is app, unity or unreal (or, unlisted, that have a `run.ps1`). |
+| Open Project Tab → a project | Publish <slug> | MindAttic.Deploy for each `sites[]`/`apps[]` entry in its `projects.json` whose `sourceDir` is in this repo: the installed `<Release folder>\MindAttic.Deploy\MindAttic.Deploy.exe site|app --slug <slug>`, else `npm run deploy -- --site|--app <slug>` in the Deploy repo. Asks Dry run or Publish first. |
+| Open Project Tab → a project | Publish mod | A repo with `nexus.json` or `thunderstore.toml`: an agent tab whose first prompt is `/publish` (the flow writes a changelog, so it needs an agent). |
+| Main menu → Release & Publish | Release all (dry run) / Publish all / Publish one | `release-app.ps1 -All`, `MindAttic.Deploy all` (or `--sites` then `--apps --include-disabled`), or one Deploy entry. |
+
+Open Project Tab also shows each project's kind in front of its description and has a **Search…** row: type part of a name (several words all have to match) and it lists every repo containing it, wherever it sits in the dot-named hierarchy; a single match opens straight away. This repo itself has no web deploy: this GitHub README is the project page.
 
 ## Limitations
 
@@ -352,7 +362,7 @@ MindAttic.Launcher is the orchestrator, not the thing being orchestrated. It is 
 
 - An agent. It execs a provider CLI with inherited stdio (`host`); no code path here links an LLM SDK or makes an LLM API call.
 - A phone or tablet web terminal. That was MindAttic.Mobile (a WebSocket and xterm.js bridge), now removed from the workspace. Remote driving of a tab is Claude Code's own `/remote-control`.
-- A deploy engine. Deploys are MindAttic.Deploy's job (`MindAttic.Deploy.exe all`); this repo's `/deploy` slash command only explains that it has no web deploy.
+- A deploy engine. Its Release and Publish rows only start `release-app.ps1` and MindAttic.Deploy, which own the pipelines.
 - A general settings UI. It edits only its own roster and provider settings and the Windows Terminal `schemes` array.
 - Cross-platform. It targets `net10.0-windows` / `win-x64` and depends on Windows Terminal (`wt`), `robocopy`, `sqlcmd` and (for SQLite backups) `sqlite3` being on `PATH`.
 - A credential store. API keys are resolved through MindAttic.Vault's shared keyring (`MindAttic.Vault.Credentials.LlmCredentialStore`); this repo never hard-codes a secret.
