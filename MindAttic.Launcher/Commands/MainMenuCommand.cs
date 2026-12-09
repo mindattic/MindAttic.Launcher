@@ -109,6 +109,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
         var azure    = new AzureMenu(kickstart);
         var scheduledBackup = new ScheduledBackupMenu();
         var settingsMenu = new SettingsMenu(providers, store);
+        var ship = new ShipMenu(wt);
         var tickets = new TicketsMenu(Directory.Exists(ExePath.WorkspaceRoot) ? ExePath.WorkspaceRoot : MindAtticRoot());
 
         // Checked once at launch: running git every menu redraw would be wasteful,
@@ -134,6 +135,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
         {
             // First row = the highlighted default on launch (resumeIndex starts at 0).
             new() { Name = "Open Project Tab",              Description = "select a project, then pick which agent CLI to open it with", Tag = "open" },
+            new() { Name = "Release & Publish",             Description = "release apps locally, publish sites, apps and mods online (per project: Open Project Tab)", Tag = "ship" },
             new() { Name = "Commit and sync",               Description = "commit and push changes per project or across all", Tag = "commit" },
             new() { Name = "Tickets",                       Description = "open tickets, repo status and ticket-log checks across the workspace", Tag = "tickets" },
             new() { Name = "Backup",                        Description = $"back up MindAttic to {BackupService.DefaultBackupBase}", Tag = "backup" },
@@ -172,6 +174,7 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
             switch (result.Selected.Tag)
             {
                 case "commit":   commit.Run(); break;
+                case "ship":     ship.Run(); break;
                 case "tickets": tickets.Run(); break;
                 case "open":     open.Run(); break;
                 case "backup":   backup.Run(); break;
