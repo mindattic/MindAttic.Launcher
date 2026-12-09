@@ -471,6 +471,23 @@ public sealed class WindowsTerminalLauncher(
         };
     }
 
+    /// <summary>
+    /// A tab that runs one Release or Publish command (M.LNCH-T250): release-app.ps1 or MindAttic.Deploy, which own the
+    /// pipeline; the Launcher only starts them. A project tab like Run Command's, so an embedded Launcher keeps it in the
+    /// Orchestrator's Terminals panel.
+    /// </summary>
+    public Tab BuildShipTab(string title, string workingDirectory, IReadOnlyList<string> command, string? repo = null, string? tabColor = null, string? colorScheme = null) => new()
+    {
+        Title = title,
+        WorkingDirectory = workingDirectory,
+        TabColor = tabColor,
+        ColorScheme = colorScheme,
+        Command = command,
+        IsAgentHost = true,
+        Provider = "Ship",
+        Repo = repo
+    };
+
     public Tab BuildCmdTab(string workingDirectory) => new()
     {
         Title = "Command Prompt (Administrator)",
