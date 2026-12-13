@@ -7,12 +7,14 @@ namespace MindAttic.Launcher.Services;
 /// the deserializer).</summary>
 public sealed record MemberOption(string Email, string? Name, string Role, string Tier, string Status)
 {
-    /// <summary>What a startup picker shows: the name (or the email when none is set) plus role and tier, or the
-    /// name alone when there's no role/tier to show (WhoIsUsing's synthetic <see cref="WhoIsUsing.ApiKeyOption"/>
-    /// entry, which is no one's role or tier).</summary>
+    /// <summary>What a startup picker shows: the email (never the <see cref="Name"/> alias — M.LNCH-T257, so two
+    /// logins under the same display name, e.g. a Team org seat vs. a personal plan, stay distinguishable) plus role
+    /// and tier, or the label alone when there's no role/tier to show (WhoIsUsing's synthetic
+    /// <see cref="WhoIsUsing.ApiKeyOption"/> entry, which is no one's email and shows its <see cref="Name"/>
+    /// instead, since it isn't a real roster member).</summary>
     public string Describe()
     {
-        var label = string.IsNullOrWhiteSpace(Name) ? Email : Name;
+        var label = Email == WhoIsUsing.ApiKeyOption ? Name! : Email;
         return string.IsNullOrWhiteSpace(Role) && string.IsNullOrWhiteSpace(Tier) ? label : $"{label} — {Role}, {Tier}";
     }
 }
