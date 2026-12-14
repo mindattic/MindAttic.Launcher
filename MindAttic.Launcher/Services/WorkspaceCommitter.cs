@@ -1,4 +1,3 @@
-using System.Text;
 using System.Text.RegularExpressions;
 using MindAttic.Launcher.Models;
 using MindAttic.Tickets;
@@ -15,13 +14,14 @@ public sealed record ProjectCommitResult(
 /// The one commit engine behind the Commit menu and <c>mindattic commit</c> (HOUSE-LAW-6). Every commit is
 /// aligned to a MindAttic.Tickets ticket: a message naming one of the repo's tickets is kept as-is, otherwise a
 /// closed ticket is created from the message and its ID appended, and the repo's generated USER_STORIES.md view
-/// is rewritten before staging so the new row lands in the same commit. The MindAttic.Tickets repo, which
-/// holds the database, is committed last so it carries every ticket the run created.
+/// is rewritten before staging so the new row lands in the same commit. The ticket database's store of record is
+/// the SQL Server on mindattic-01 (backed up by MindAttic.Scheduler), so a new ticket is already shared the moment it's
+/// written: no repo commits a copy of the database or its dump any more (M.TIX-T1044, M.LNCH-T264), and the
+/// MindAttic.Tickets repo is committed like any other (last, so its own view carries the run's tickets).
 /// </summary>
 public sealed partial class WorkspaceCommitter(GitService git, string workspaceRoot, string? dbPath = null)
 {
     public const string TicketsRepoName = "MindAttic.Tickets";
-    public const string SyncMessage = "Sync the ticket database";
 
     private static readonly HashSet<string> DocExtensions = new(StringComparer.OrdinalIgnoreCase) { ".md", ".htm", ".html", ".txt" };
 
@@ -34,31 +34,15 @@ public sealed partial class WorkspaceCommitter(GitService git, string workspaceR
         var results = new List<ProjectCommitResult>();
         void Add(ProjectCommitResult r) { results.Add(r); report?.Invoke(r); }
 
-        var ordered = projects.OrderBy(p => IsTicketsRepo(p.Path) ? 1 : 0).ToList();
-        string? lastCreated = null;
-        var ticketsCommitted = false;
-        foreach (var p in ordered)
-        {
-            var r = CommitProject(p, userMessage, lastCreated);
-            if (r.TicketCreated) lastCreated = r.TicketId;
-            ticketsCommitted |= IsTicketsRepo(p.Path);
-            Add(r);
-        }
-
-        // A single-repo commit still created a ticket in the shared database; push it so other machines see it.
-        if (lastCreated is not null && !ticketsCommitted) Add(SyncTicketsDb(lastCreated));
+        // The database itself is never committed (M.LNCH-T264): a ticket the run creates is on the server already.
+        foreach (var p in projects.OrderBy(p => IsTicketsRepo(p.Path) ? 1 : 0))
+            Add(CommitProject(p, userMessage));
         return results;
     }
 
-    /// <summary>The database sync's subject cites a ticket it carries, as the workspace commit-msg hook requires.</summary>
-    public static string SyncMessageFor(string ticketId) => WithTicket(SyncMessage, ticketId);
-
-    private ProjectCommitResult CommitProject(Project p, string? userMessage, string? carriedTicket)
+    private ProjectCommitResult CommitProject(Project p, string? userMessage)
     {
         if (!Directory.Exists(p.Path)) return new(p.Name, false, "path not found");
-
-        var isTickets = IsTicketsRepo(p.Path);
-        if (isTickets) WriteDump();
 
         var status = git.Status(p.Path);
         if (!status.IsValid) return new(p.Name, false, status.Error ?? "");
@@ -69,12 +53,6 @@ public sealed partial class WorkspaceCommitter(GitService git, string workspaceR
             if (unpushed == 0) return new(p.Name, true, "nothing to commit");
             var (pushed, pushDetail) = git.PushPending(p.Path);
             return new(p.Name, pushed, pushed && pushDetail != GitService.ArchivedNotice ? $"pushed {unpushed} earlier commit(s)" : pushDetail);
-        }
-
-        if (isTickets && carriedTicket is not null && status.Changes.All(c => IsDatabaseFile(c.FileName)))
-        {
-            var (synced, syncDetail, syncMessage) = git.Commit(p.Path, SyncMessageFor(carriedTicket));
-            return new(p.Name, synced, syncDetail, syncMessage, carriedTicket);
         }
 
         var auto = string.IsNullOrWhiteSpace(userMessage);
@@ -96,7 +74,6 @@ public sealed partial class WorkspaceCommitter(GitService git, string workspaceR
 
         var ticket = db.Add(repoName, InferType(message, auto, status.Changes), TicketRules.Closed, Summary(message), "");
         db.Render(new Workspace(workspaceRoot), [repoName]);
-        if (isTickets) WriteDump(); // the dump must carry this repo's own new ticket
         message = WithTicket(message, ticket.Id);
 
         var (done, result, commitMessage) = git.Commit(p.Path, message);
@@ -108,28 +85,6 @@ public sealed partial class WorkspaceCommitter(GitService git, string workspaceR
             result += $" ({ticket.Id} marked wont-do)";
         }
         return new(p.Name, done, result, commitMessage, ticket.Id, TicketCreated: true);
-    }
-
-    private ProjectCommitResult SyncTicketsDb(string ticketId)
-    {
-        if (!Directory.Exists(TicketsRepoPath)) return new(TicketsRepoName, false, "repo not found; run 'tickets db sync' to push the new tickets");
-        WriteDump();
-        var message = SyncMessageFor(ticketId);
-        var (ok, detail) = git.CommitPaths(TicketsRepoPath, message,
-            [TicketsDb.RelativePath, TicketsDb.DumpRelativePath]);
-        var landed = ok || detail.StartsWith(GitService.PushFailedPrefix, StringComparison.Ordinal);
-        return new(TicketsRepoName, ok, detail, landed ? message : "", ticketId);
-    }
-
-    /// <summary>The readable dump committed beside the database, the same file <c>tickets db sync</c> writes.</summary>
-    private void WriteDump()
-    {
-        if (!Directory.Exists(TicketsRepoPath)) return;
-        using var db = OpenDb();
-        if (db is null) return;
-        var path = Path.Combine(TicketsRepoPath, TicketsDb.DumpRelativePath.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, db.Dump(), new UTF8Encoding(false));
     }
 
     /// <summary>The database once it holds any repo; null before migration (same rule as <see cref="TicketsDb.OpenIfMigrated"/>).</summary>
@@ -144,10 +99,6 @@ public sealed partial class WorkspaceCommitter(GitService git, string workspaceR
 
     private bool IsTicketsRepo(string path) =>
         string.Equals(Path.GetFullPath(path).TrimEnd('\\', '/'), Path.GetFullPath(TicketsRepoPath).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsDatabaseFile(string fileName) =>
-        fileName.Equals(Path.GetFileName(TicketsDb.RelativePath), StringComparison.OrdinalIgnoreCase)
-        || fileName.Equals(Path.GetFileName(TicketsDb.DumpRelativePath), StringComparison.OrdinalIgnoreCase);
 
     private static string RepoName(string path) => Path.GetFileName(Path.GetFullPath(path).TrimEnd('\\', '/'));
 

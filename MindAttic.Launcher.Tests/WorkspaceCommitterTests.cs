@@ -88,9 +88,8 @@ public sealed class WorkspaceCommitterTests
             Assert.That(t.Summary, Is.EqualTo("Add the A class"));
         }
 
-        var sync = results.Single(r => r.Project == WorkspaceCommitter.TicketsRepoName);
-        Assert.That(sync.CommitMessage, Is.EqualTo(WorkspaceCommitter.SyncMessageFor("ALP-T1")), "the database itself is committed after a single-repo run, citing the ticket it carries");
-        Assert.That(Git(Path.Combine(root, WorkspaceCommitter.TicketsRepoName), "log", "-1", "--format=%s"), Is.EqualTo("Sync the ticket database (ALP-T1)"));
+        Assert.That(results, Has.Count.EqualTo(1), "the database lives on the server, so no sync commit follows (M.LNCH-T264)");
+        Assert.That(Git(Path.Combine(root, WorkspaceCommitter.TicketsRepoName), "log", "-1", "--format=%s"), Is.EqualTo("seed"));
     }
 
     [Test]
@@ -129,7 +128,7 @@ public sealed class WorkspaceCommitterTests
     }
 
     [Test]
-    public void The_tickets_repo_is_committed_last_so_it_carries_the_run_s_new_tickets()
+    public void The_tickets_repo_is_committed_last_and_never_commits_the_database()
     {
         var alpha = NewRepo("Alpha");
         var wf = NewRepo(WorkspaceCommitter.TicketsRepoName);
@@ -139,13 +138,13 @@ public sealed class WorkspaceCommitterTests
         var results = Committer().Run([Project(WorkspaceCommitter.TicketsRepoName, wf), Project("Alpha", alpha)], null);
 
         Assert.That(results.Select(r => r.Project), Is.EqualTo(new[] { "Alpha", WorkspaceCommitter.TicketsRepoName }));
-        Assert.That(results[1].CommitMessage, Is.EqualTo(WorkspaceCommitter.SyncMessageFor("ALP-T1")), "only database files changed there, so it cites the run's ticket instead of making its own");
-        Assert.That(Git(wf, "status", "--porcelain"), Is.Empty);
-        Assert.That(File.ReadAllText(Path.Combine(wf, "data", "Tickets.sql")), Does.Contain("ALP-T1"));
+        Assert.That(results[1].Detail, Is.EqualTo("nothing to commit"), "only the ignored database changed there (M.LNCH-T264)");
+        Assert.That(Git(wf, "log", "-1", "--format=%s"), Is.EqualTo("seed"));
+        Assert.That(File.Exists(Path.Combine(wf, "data", "Tickets.sql")) || Directory.Exists(Path.Combine(wf, "data", "dump")), Is.False, "no dump is written");
     }
 
     [Test]
-    public void A_database_change_made_outside_the_run_gets_a_ticket_of_its_own()
+    public void A_database_change_made_outside_the_run_leaves_nothing_to_commit()
     {
         var alpha = NewRepo("Alpha");
         var wf = NewRepo(WorkspaceCommitter.TicketsRepoName);
@@ -155,11 +154,8 @@ public sealed class WorkspaceCommitterTests
 
         var r = Committer().Run([Project(WorkspaceCommitter.TicketsRepoName, wf)], null).Single();
 
-        Assert.That(r.TicketCreated, Is.True);
-        Assert.That(r.TicketId, Is.EqualTo("TIX-T1"));
-        Assert.That(Git(wf, "log", "-1", "--format=%s"), Does.EndWith("(TIX-T1)"), "the commit-msg hook refuses a subject without a ticket");
+        Assert.That((r.Ok, r.Detail, r.TicketCreated), Is.EqualTo((true, "nothing to commit", false)), "the database isn't committed, so its change needs no ticket here");
         Assert.That(Git(wf, "status", "--porcelain"), Is.Empty);
-        Assert.That(File.ReadAllText(Path.Combine(wf, "data", "Tickets.sql")), Does.Contain("TIX-T1"), "the dump was rewritten after the repo's own ticket");
     }
 
     [Test]
@@ -317,10 +313,10 @@ public sealed class WorkspaceCommitterTests
         using (var db = TicketsDb.Open(dbPath))
         {
             db.AddRepo(new Repo(Path.GetFileName(repoPath), repoPath), code);
-            File.WriteAllText(Path.Combine(Path.GetDirectoryName(dbPath)!, "Tickets.sql"), db.Dump());
         }
-        // Like the real repo, the database files are tracked before any run touches them.
+        // Like the real repo, the database file is ignored, never committed (M.TIX-T1044).
         var wf = Path.Combine(root, WorkspaceCommitter.TicketsRepoName);
+        File.WriteAllText(Path.Combine(wf, ".gitignore"), "data/Tickets.db\ndata/*.db-journal\ndata/*.db-wal\ndata/*.db-shm\ndata/dump/\n");
         Git(wf, "add", "-A");
         Git(wf, "commit", "-q", "-m", "seed");
     }
