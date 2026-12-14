@@ -50,11 +50,22 @@ public sealed class WindowsTerminalLauncher(
     /// goes through <see cref="LaunchWindowsTerminal"/>, unchanged from before M.LNCH-T77.</summary>
     private readonly Action<Tab> launchWindowsTerminal = launchWindowsTerminal ?? LaunchWindowsTerminal;
 
-    /// <summary>Starts an agent-host tab inside an Orchestrator TermHost (M.LNCH-T82/T83); false
-    /// means it didn't (no TermHost is installed or it failed) and <c>wt</c> opens as before. A seam so tests never
+    /// <summary>Starts an agent-host tab inside a TermHost the Orchestrator daemon starts (M.LNCH-T82/T83, M.LNCH-T266:
+    /// <see cref="StartThroughDaemon"/>); false means it didn't and <c>wt</c> opens as before. A seam so tests never
     /// start a real host.</summary>
-    private readonly Func<Tab, bool> startInTermHost = startInTermHost ?? (tab => TermHostLauncher.TryStart(
-        tab.WorkingDirectory, tab.Title, tab.Command, login: tab.ProfileLook?.Email, repo: tab.Repo, configDir: ConfigDirFromCommand(tab.Command)));
+    private readonly Func<Tab, bool> startInTermHost = startInTermHost ?? StartThroughDaemon;
+
+    /// <summary>Asks the daemon to run <paramref name="tab"/>'s command line under a TermHost of its own (<c>engine.cli.start</c>'s
+    /// <c>commandLine</c>, M.LNCH-T266): only the daemon starts a CLI. Throws with its refusal, or with how to start it when it
+    /// isn't answering; never starts the command here.</summary>
+    private static bool StartThroughDaemon(Tab tab)
+    {
+        var timeout = TimeSpan.FromSeconds(Math.Max(1, new SettingsStore().Load().EngineTimeoutSeconds));
+        var started = EngineApi.StartCommandLine(tab.WorkingDirectory ?? Environment.CurrentDirectory,
+            TermHostLauncher.CommandLine(tab.Command), tab.Title, timeout);
+        if (started.Ok) return true;
+        throw new InvalidOperationException(started.Reached ? $"The Orchestrator daemon didn't start {tab.Title}: {started.Message}" : started.Message);
+    }
 
     public AccountScope? Scope { get; } = scope;
 
@@ -184,8 +195,8 @@ public sealed class WindowsTerminalLauncher(
             }
         }
 
-        // An embedded Launcher whose dashboard has since closed (M.LNCH-T82/T83): host the CLI in a detached TermHost so the
-        // dashboard finds it again via the session registry. A Launcher started on its own (desktop, shortcut) opens its own
+        // An embedded Launcher whose dashboard has since closed (M.LNCH-T82/T83): the daemon hosts it in a TermHost of its own
+        // (M.LNCH-T266), so the dashboard finds it again via the session registry. A Launcher started on its own (desktop, shortcut) opens its own
         // wt tab instead (M.LNCH-T122): it was the Launcher you asked for, not a CLI that turns up in the dashboard.
         if (tab.IsAgentHost && Environment.GetEnvironmentVariable(OrchestratorTerminalsEnvVar) is { Length: > 0 } && startInTermHost(tab)) return;
 

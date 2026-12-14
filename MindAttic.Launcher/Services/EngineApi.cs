@@ -48,6 +48,22 @@ public static class EngineApi
         return Call("engine.cli.start", p, timeout);
     }
 
+    /// <summary>Asks the daemon to run <paramref name="commandLine"/> as it is in <paramref name="project"/> (a roster name or a
+    /// folder's full path) under a TermHost of its own, titled <paramref name="title"/> (<c>engine.cli.start</c>'s
+    /// <c>commandLine</c>, on no login): a project's Run Command tab (M.LNCH-T266).</summary>
+    public static EngineCallResult StartCommandLine(string project, string commandLine, string? title, TimeSpan timeout)
+    {
+        var p = new JsonObject
+        {
+            ["login"] = "",
+            ["project"] = project,
+            ["mode"] = "terminal",
+            ["commandLine"] = commandLine,
+        };
+        if (!string.IsNullOrWhiteSpace(title)) p["title"] = title;
+        return Call("engine.cli.start", p, timeout);
+    }
+
     /// <summary>Asks the daemon to end CLI <paramref name="id"/> and its TermHost (<c>engine.cli.stop</c>).</summary>
     public static EngineCallResult StopCli(string id, TimeSpan timeout) =>
         Call("engine.cli.stop", new JsonObject { ["id"] = id }, timeout);

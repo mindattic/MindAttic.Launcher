@@ -1,13 +1,11 @@
-using System.Diagnostics;
 using System.Text;
 
 namespace MindAttic.Launcher.Services;
 
 /// <summary>
-/// Opens a CLI inside an Orchestrator TermHost (M.LNCH-T82, M.ORCH-T922 phase 1), dashboard up or down
-/// (M.LNCH-T83; an embedded Launcher sends its PaneRequest instead): a detached per-CLI process keeps it alive outside any
-/// window, and the dashboard discovers it through the session registry. Nothing references the Orchestrator's packages: the install folder, the version-folder naming and the
-/// <c>--launch</c> arguments mirror its <c>TermHostInstalls.ResolveExe</c> and <c>TermLauncher</c>.
+/// Where the Orchestrator's TermHost is installed and how its command lines are built (M.LNCH-T82, M.LNCH-T85). The Launcher never
+/// starts one itself: only the Orchestrator daemon starts a CLI (M.LNCH-T266, <see cref="EngineApi"/>). The install folder, the
+/// version-folder naming and the <c>--launch</c> arguments mirror its <c>TermHostInstalls.ResolveExe</c> and <c>TermLauncher</c>.
 /// </summary>
 public static class TermHostLauncher
 {
@@ -107,45 +105,5 @@ public static class TermHostLauncher
             backslashes = 0;
         }
         return sb.Append('\\', backslashes * 2).Append('"').ToString();
-    }
-
-    /// <summary>Starts <paramref name="command"/> under a detached TermHost and says where it went. False, doing nothing,
-    /// when no TermHost is installed or it fails to launch:
-    /// the caller then opens its Windows Terminal window as before.</summary>
-    public static bool TryStart(string? directory, string? title, IReadOnlyList<string> command, Action<string>? say = null,
-        string? login = null, string? repo = null, string? configDir = null)
-    {
-        if (ResolveExe() is not { } exe) return false;
-        try
-        {
-            var id = Guid.NewGuid().ToString("N")[..12];
-            var psi = new ProcessStartInfo(exe)
-            {
-                UseShellExecute = false,
-                CreateNoWindow = true,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                // The host's own folder, never the CLI's: the launch holds no handle on a repo.
-                WorkingDirectory = Path.GetDirectoryName(exe) ?? Environment.CurrentDirectory,
-            };
-            foreach (var a in Arguments(id, directory, title, command, login, repo, configDir)) psi.ArgumentList.Add(a);
-            // The host's CLI inherits this environment; the login rides in the command (--config-dir) and the token comes
-            // from Vault in the host command, exactly as in a wt tab. A secret never goes on the command line.
-            psi.Environment.Remove("NO_COLOR");
-
-            using var launch = Process.Start(psi);
-            if (launch is null) return false;
-            _ = launch.StandardOutput.ReadToEndAsync();
-            _ = launch.StandardError.ReadToEndAsync();
-            if (!launch.WaitForExit(TimeSpan.FromSeconds(30)))
-            {
-                try { launch.Kill(); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
-                return false;
-            }
-            if (launch.ExitCode != 0) return false;
-            (say ?? Console.WriteLine)(StartedMessage);
-            return true;
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or IOException) { return false; }
     }
 }
