@@ -30,15 +30,16 @@ public static class ClaudeAccountPrompt
     }
 
     /// <summary>What the question says about <paramref name="o"/> after its name: its usage left, whether it already has a
-    /// CLI and whether it's the Auto pick.</summary>
+    /// CLI, whether the engine has it locked (M.LNCH-T259) and whether it's the Auto pick.</summary>
     public static string Details(ClaudeAccountOption o, bool isAuto)
     {
         var usage = o.HasUsageData
             ? $"5h left {Pct(o.FiveHourLeftPercent)}, week left {Pct(o.WeekLeftPercent)}"
             : "usage not read yet";
         var busy = o.HasCli ? ", already has a CLI" : "";
+        var locked = o.Locked ? ", locked" : "";
         var mark = isAuto ? " (Auto)" : "";
-        return $"{usage}{busy}{mark}";
+        return $"{usage}{busy}{locked}{mark}";
     }
 
     private static string Pct(double? p) => p is { } v ? $"{v:0}%" : "—";

@@ -8,7 +8,10 @@ namespace MindAttic.Launcher.Services;
 /// (<c>wt -w &lt;Window&gt;</c>), the initials badge that starts their titles ("RD: Repo [Claude]") and their tab color. Read
 /// from <see cref="AccountScope.LookFileName"/> in the login's folder (<c>alias</c>, <c>initials</c>, <c>tabColor</c>) while
 /// that file is for the login's email; without one, the email's part before the @ names the window and its first two
-/// letters are the initials, and the color is picked from the email.
+/// letters are the initials, and the color is picked from the email. While the engine is running (M.LNCH-T259) the login's
+/// name (<see cref="Alias"/>) and its color are Helm's own, from the engine's <c>logins</c> list (<see cref="EngineLogins"/>), so
+/// the Launcher shows a login exactly as Helm does; the window name and the initials keep the stored rule above, the one Helm's
+/// own terminal tabs are grouped and badged by.
 /// </summary>
 public sealed record LoginLook(string Window, string Initials, string TabColor)
 {
@@ -56,8 +59,13 @@ public sealed record LoginLook(string Window, string Initials, string TabColor)
         var local = DefaultAlias(email);
         var name = alias ?? local ?? "claude";
         var badge = Clean(initials, 3) ?? Clean(Words(alias), 3) ?? Clean(alias, 2) ?? Clean(local, 2) ?? "CL";
-        var tab = color is { Length: 7 } c && c[0] == '#' && c[1..].All(Uri.IsHexDigit) ? c.ToUpperInvariant() : Palette[Hash(email ?? folder) % Palette.Length];
-        return new LoginLook(WindowName(name), badge, tab) { Alias = name, Email = email };
+        var engine = IsThisMachinesLogin(folder) ? EngineLogins.For(email) : null;
+        if (IsHex(engine?.Color)) color = engine!.Color;
+        var tab = IsHex(color) ? color!.ToUpperInvariant() : Palette[Hash(email ?? folder) % Palette.Length];
+        var shown = engine is { DisplayName.Length: > 0 } ? engine.DisplayName : name;
+        return new LoginLook(WindowName(name), badge, tab) { Alias = shown, Email = email };
+
+        static bool IsHex(string? c) => c is { Length: 7 } && c[0] == '#' && c[1..].All(Uri.IsHexDigit);
 
         // "Amy Reed" -> "AR"; one word ("Jordan") gives its own first two letters instead.
         static string? Words(string? text) =>
@@ -65,6 +73,23 @@ public sealed record LoginLook(string Window, string Initials, string TabColor)
 
         static string? Clean(string? text, int max) =>
             text is null ? null : new string(text.Where(char.IsLetterOrDigit).Take(max).ToArray()).ToUpperInvariant() is { Length: > 0 } s ? s : null;
+    }
+
+    /// <summary>Whether <paramref name="folder"/> is one of this machine's real login folders (the global <c>~/.claude</c> or a
+    /// per-CLI one under <c>~/.claude-accounts</c>), the only ones the engine's list speaks for.</summary>
+    private static bool IsThisMachinesLogin(string folder)
+    {
+        try
+        {
+            var full = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder));
+            var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            return string.Equals(full, Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(home, ".claude"))), StringComparison.OrdinalIgnoreCase)
+                || string.Equals(Path.GetDirectoryName(full), Path.TrimEndingDirectorySeparator(Path.GetFullPath(AccountScope.DefaultAccountsRoot)), StringComparison.OrdinalIgnoreCase);
+        }
+        catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException)
+        {
+            return false;
+        }
     }
 
     /// <summary><paramref name="title"/> with this login's initials badge in front, as the Orchestrator titles a login's tabs

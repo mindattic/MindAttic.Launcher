@@ -31,14 +31,23 @@ public sealed record AccountScope(string Email, string ConfigDir, string Alias)
         return e;
     }
 
-    /// <summary>The scope for <paramref name="email"/> as its login folder stands now (its alias read afresh); null when
-    /// <paramref name="email"/> isn't an email address.</summary>
+    /// <summary>The scope for <paramref name="email"/> as its login folder stands now (its alias read afresh: Helm's name for it
+    /// from the engine's <c>logins</c> list when the engine is running and this is the default accounts root, M.LNCH-T259, else
+    /// the folder's own); null when <paramref name="email"/> isn't an email address.</summary>
     public static AccountScope? For(string email, string? accountsRoot = null)
     {
         if (Normalize(email) is not { } e) return null;
         var dir = Path.Combine(accountsRoot ?? DefaultAccountsRoot, e);
-        return new AccountScope(e, dir, AliasOf(dir, SignedInEmail(dir) ?? e));
+        var engineName = accountsRoot is null ? EngineLogins.For(e)?.DisplayName : null;
+        return new AccountScope(e, dir, string.IsNullOrWhiteSpace(engineName) ? AliasOf(dir, SignedInEmail(dir) ?? e) : engineName);
     }
+
+    /// <summary>Whether the engine says <see cref="Email"/> is signed in (M.LNCH-T259); false without the engine, so the folder
+    /// check (<see cref="IsSignedIn"/>) decides.</summary>
+    private bool EngineSignedIn =>
+        string.Equals(Path.GetFullPath(Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(ConfigDir)) ?? ""),
+            Path.GetFullPath(DefaultAccountsRoot), StringComparison.OrdinalIgnoreCase) &&
+        EngineLogins.For(Email) is { SignedIn: true };
 
     /// <summary>Whether <see cref="ConfigDir"/> has <see cref="Email"/>'s Claude login signed in, or is the Vault API key's own
     /// identity (M.ORCH-T906: no claude.ai sign-in, it bills the key, <see cref="ClaudeBillingMode.OfLogin"/>), which never signs in.</summary>
@@ -112,7 +121,7 @@ public sealed record AccountScope(string Email, string ConfigDir, string Alias)
     {
         if (For(email, accountsRoot) is not { } scope)
             return (null, $"\"{email}\" isn't an email address: --account takes the account's whole email.");
-        if (scope.IsSignedIn) return (scope, null);
+        if (scope.IsSignedIn || scope.EngineSignedIn) return (scope, null);
 
         System.Console.WriteLine($"{scope.Email} isn't signed in on this machine yet. Signing it in first (orchestrator login --account {scope.Email})...");
         int code;
@@ -123,7 +132,7 @@ public sealed record AccountScope(string Email, string ConfigDir, string Alias)
         }
 
         var after = For(scope.Email, accountsRoot)!;
-        return after.IsSignedIn
+        return after.IsSignedIn || after.EngineSignedIn
             ? (after, null)
             : (null, $"{scope.Email} still isn't signed in (orchestrator login exited {code}); the Launcher won't open on it.");
     }
