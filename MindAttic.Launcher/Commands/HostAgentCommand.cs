@@ -1,7 +1,8 @@
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using System.Text.Json.Nodes;
 using MindAttic.Launcher.Interop;
+using MindAttic.Launcher.Menus;
 using MindAttic.Launcher.Models;
 using MindAttic.Launcher.Services;
 using Spectre.Console.Cli;
@@ -9,17 +10,14 @@ using Spectre.Console.Cli;
 namespace MindAttic.Launcher.Commands;
 
 /// <summary>
-/// Per-tab agent host: resolves where to root the agent (a registered project by
-/// <c>--name</c>, or any directory by <c>--path</c> — the latter is how the
-/// Status tab roots a session at the MindAttic workspace root), splits the
-/// provider's RunCommand into argv, sets the tab title and starts the
-/// title-pinner, then execs the agent with inherited stdio.
+/// <c>mindattic host</c>: resolves where to root the agent (a registered project by <c>--name</c>, or any directory by
+/// <c>--path</c>), its provider, command, title and login, then asks the Orchestrator daemon to start it (M.LNCH-T267): only the
+/// daemon starts or stops a CLI, and its TermRelaunch owns every restart. An unreachable daemon is an error naming its exe; the
+/// command never starts the CLI itself. A legacy "Launcher host" pane already running inside a daemon TermHost keeps running.
 /// </summary>
 [SuppressMessage("Performance", "CA1812", Justification = "Instantiated by Spectre.Console.Cli")]
 public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
 {
-    public const string AgentIdVariable = "MINDATTIC_AGENT_ID";
-
     public sealed class Settings : CommandSettings
     {
         [CommandOption("--name <NAME>")]
@@ -110,13 +108,9 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
         }
         var parts = command.Parts!;
 
-        // Claude tabs also take the Orchestrator's restart-resume requests on a
-        // control pipe of their own (its billing switch, M.LNCH-T38): the CLI is
-        // restarted with --resume at its next idle point, billing the new mode.
         var isClaude = string.Equals(provider.Key, "Claude", StringComparison.OrdinalIgnoreCase);
 
-        // --resume (M.LNCH-T64): the Orchestrator reopening an embedded pane after a dashboard restart starts
-        // the tab on that conversation rather than a fresh one, still inside this host.
+        // --resume (M.LNCH-T64): the daemon starts the CLI on that conversation rather than a fresh one.
         var resumeSession = settings.Resume?.Trim();
         if (ClaudeResume.Validate(provider.Key, settings.Resume) is { } resumeError)
         {
@@ -124,9 +118,7 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
             return 64;
         }
 
-        // The login this tab's Claude runs under (CLAUDE_CONFIG_DIR, "" = global). A restart-resume
-        // with a configDir moves it (M.LNCH-T52), and every later start keeps the moved one. Before
-        // that, a Claude tab asks which signed-in login to start on when more than one is around
+        // The login this tab's Claude runs under (CLAUDE_CONFIG_DIR, "" = global). A Claude tab asks which signed-in login to start on when more than one is around
         // (M.LNCH-T53): --account names one outright, a single login skips the question, and an
         // interactive tab offers the full catalog with the Orchestrator's Auto pick preselected.
         // An explicit --config-dir (a Launcher scoped to one account up front, M.LNCH-T54/M.LNCH-T71) wins
@@ -179,126 +171,60 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
 
         PullBeforeLaunch(workingDir, title);
 
-        // Keep every CLI's abilities/hooks current with the latest shared/abilities + shared/hooks
-        // (M.LNCH-T113): fire-and-forget and gated on staleness, so this never delays opening a tab
-        // and does real work only on the first tab opened after an actual edit. See AgentProvisioning's
-        // own doc for why this is fire-and-forget rather than inline like PullBeforeLaunch above.
-        AgentProvisioning.EnsureProvisionedFireAndForget();
-
-        using var pinner = new TitlePinner(title);
-        // Per-tab pipe lets text (e.g. /remote-control, via
-        // RemoteControlBroadcaster) be typed into every running Claude/Codex
-        // tab through ConsoleInputInjector. Started before Process.Start so a broadcast
-        // landing during agent startup isn't missed.
-        using var inputPipe = new HostInputPipeServer(provider.Key);
-
-        // The billing this CLI keeps on top of the mode: an emergency failover's (M.LNCH-T67), until another request says otherwise.
-        string? claudeBilling = null;
-        RestartResumeRequest? pending = null;
-        var pendingLock = new object();
-        using var controlPipe = isClaude
-            ? HostControlPipeServer.ForProvider(provider.Key, r => { lock (pendingLock) pending = r; })
-            : null;
-        // Marks this login as "has a CLI" for any later account picker in another tab
-        // (M.LNCH-T53); best-effort only — never blocks the launch when it can't be claimed.
-        // Not a `using var`: a restart-resume that moves the login (M.LNCH-T52) moves the marker with it, so the old
-        // login stops reading as busy and the new one starts to. Disposed in the finally below.
-        var loginMarker = isClaude ? new ClaudeLoginMarker(claudeConfigDir) : null;
-
-        ProcessStartInfo BuildStartInfo(string? resumeSession)
-        {
-            // Bare npm-shim names (codex, gemini, ...) have no .exe on PATH, and
-            // CreateProcessW (what Process.Start uses below) doesn't walk PATHEXT
-            // the way cmd.exe does — so resolve to the actual .cmd/.bat shim first.
-            var psi = BuildBaseStartInfo(parts, workingDir, resumeSession, settings.Prompt);
-
-            // Push this provider's API key (if Vault has one) to wherever its CLI
-            // expects it — an env var for Gemini, config.toml for Kimi. A missing
-            // Vault entry is a no-op; the CLI falls back to its own configured auth.
-            // Claude follows the Orchestrator's billing mode (ClaudeBillingMode).
-            // A login folder that is the Vault API key's own identity (M.ORCH-T906) bills the key whatever the mode.
-            ProviderCredentials.Apply(psi, provider.Key, claudeBilling: isClaude ? claudeBilling ?? ClaudeBillingMode.OfLogin(claudeConfigDir) : null);
-            if (isClaude) ClaudeLogin.Apply(psi, claudeConfigDir);
-            if (!string.IsNullOrWhiteSpace(settings.Agent)) psi.Environment[AgentIdVariable] = settings.Agent.Trim();
-            return psi;
-        }
-
         // Ensure any project companion services (e.g. Prose.Hub) are running
         // across all providers (Claude, Codex, Gemini, Kimi).
         ProjectCompanionService.EnsureStarted(project, workingDir);
 
-        Process? p = null;
-        try
+        // Only the Orchestrator daemon starts a CLI (M.LNCH-T267, M.ORCH-T5041): this asks it, and the daemon's TermRelaunch owns
+        // every later restart (billing switch, login move, relocate). A resumed conversation, or one carrying an agent id, goes as
+        // a whole tab request, since engine.cli.start has no resume or agent field.
+        var email = string.IsNullOrWhiteSpace(claudeConfigDir) ? null : ProjectActionMenu.PerCliEmail(["--config-dir", claudeConfigDir]);
+        var timeout = TimeSpan.FromSeconds(Math.Max(1, store.Load().EngineTimeoutSeconds));
+        var agentId = settings.Agent?.Trim();
+        var started = resumeSession is not null || (isClaude && !string.IsNullOrWhiteSpace(agentId))
+            ? EngineApi.StartPane(email, workingDir, BuildPane(title, workingDir, project?.Name, provider.Key, parts, resumeSession,
+                settings.Prompt, isClaude ? claudeConfigDir : null, email, agentId), timeout)
+            : EngineApi.StartCli(email, workingDir, provider.Key, settings.Prompt, timeout, settings.Model);
+        if (started.Ok)
         {
-            p = Process.Start(BuildStartInfo(resumeSession))
-                ?? throw new InvalidOperationException($"Failed to start {parts[0]}");
-            while (true)
-            {
-                if (p.WaitForExit(1000))
-                {
-                    p.WaitForExit();
-                    return p.ExitCode;
-                }
-
-                RestartResumeRequest? request;
-                lock (pendingLock) request = pending;
-                var action = NextAction(request, p.Id);
-                if (action is WatchAction.Wait) continue;
-
-                lock (pendingLock) if (ReferenceEquals(pending, request)) pending = null;
-                if (action is WatchAction.Drop) continue;
-
-                if (action is WatchAction.Relocate)
-                {
-                    // Dock/Undock (M.LNCH-T78): the Orchestrator is moving this tab elsewhere, not asking for a
-                    // restart here. End the CLI once idle and let Execute() return normally, so the standalone
-                    // wt tab's window closes (or the embedded pane shows "ended") and the Orchestrator reopens
-                    // it resumed wherever it's going.
-                    System.Console.WriteLine();
-                    System.Console.WriteLine("This session is relocating; ending here now that it's idle...");
-                    try { p.Kill(entireProcessTree: true); }
-                    catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
-                    p.WaitForExit();
-                    return 0;
-                }
-
-                System.Console.WriteLine();
-                var priorConfigDir = claudeConfigDir;
-                claudeConfigDir = ClaudeLogin.Next(claudeConfigDir, request!);
-                if (loginMarker is not null && !string.Equals(priorConfigDir, claudeConfigDir, StringComparison.OrdinalIgnoreCase))
-                {
-                    loginMarker.Dispose();
-                    loginMarker = new ClaudeLoginMarker(claudeConfigDir);
-                }
-                claudeBilling = ClaudeBillingMode.Next(claudeBilling, request!);
-                System.Console.WriteLine(request!.Failover
-                    ? request.Billing == ClaudeBillingMode.Api
-                        ? $"No login has room: restarting Claude on the API key under {ClaudeLogin.Describe(claudeConfigDir)}, resuming this conversation..."
-                        : $"Restarting Claude back on {ClaudeLogin.Describe(claudeConfigDir)} off the API key, resuming this conversation..."
-                    : request.ConfigDir is not null
-                    ? $"Restarting Claude under {ClaudeLogin.Describe(claudeConfigDir)}, resuming this conversation..."
-                    : request.Billing == ClaudeBillingMode.Api
-                        ? "Restarting Claude to bill the API key, resuming this conversation..."
-                        : "Restarting Claude to bill your Claude Team login, resuming this conversation...");
-                try { p.Kill(entireProcessTree: true); }
-                catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception or AggregateException) { }
-                p.WaitForExit();
-                p.Dispose();
-                p = Process.Start(BuildStartInfo(request.Session))
-                    ?? throw new InvalidOperationException($"Failed to restart {parts[0]}");
-            }
+            System.Console.WriteLine($"The Orchestrator daemon started {title}{(started.Id is null ? "" : $" ({started.Id})")}.");
+            return 0;
         }
-        catch (Exception ex)
+        System.Console.Error.WriteLine(started.Reached ? $"The Orchestrator daemon didn't start {title}: {started.Message}" : started.Message);
+        return 3;
+    }
+
+    /// <summary>The tab request (PaneBroker's JSON, Helm's <c>PaneRequest</c>) the daemon starts exactly as given: the provider's
+    /// command with <c>--resume</c> or the seed prompt last, its login folder, and for Claude <c>DirectClaude</c>, so the daemon sets
+    /// <c>CLAUDE_CONFIG_DIR</c> and the login's token on the CLI itself.</summary>
+    public static JsonObject BuildPane(string title, string workingDir, string? repo, string providerKey, string[] parts,
+        string? resumeSession, string? prompt, string? configDir, string? email, string? agentId)
+    {
+        if (parts.Length == 0) throw new ArgumentException("parts must hold the executable.", nameof(parts));
+        var command = new JsonArray(ExecutableResolver.Resolve(parts[0]));
+        foreach (var part in parts.Skip(1)) command.Add(part);
+        if (resumeSession is not null)
         {
-            // An empty message alone says nothing (M.LNCH-T98): name the exception too.
-            System.Console.Error.WriteLine($"Failed to launch {provider.Key}: {(string.IsNullOrWhiteSpace(ex.Message) ? ex.ToString() : $"{ex.GetType().Name}: {ex.Message}")}");
-            return 3;
+            command.Add("--resume");
+            command.Add(resumeSession);
         }
-        finally
+        else if (!string.IsNullOrWhiteSpace(prompt))
+            command.Add(prompt);
+
+        var isClaude = string.Equals(providerKey, "Claude", StringComparison.OrdinalIgnoreCase);
+        var pane = new JsonObject
         {
-            p?.Dispose();
-            loginMarker?.Dispose();
-        }
+            ["Title"] = title,
+            ["Directory"] = workingDir,
+            ["Command"] = command,
+            ["Provider"] = providerKey,
+            ["DirectClaude"] = isClaude,
+        };
+        if (!string.IsNullOrWhiteSpace(repo)) pane["Repo"] = repo;
+        if (!string.IsNullOrWhiteSpace(configDir)) pane["ConfigDir"] = configDir;
+        if (!string.IsNullOrWhiteSpace(email)) pane["Email"] = email;
+        if (!string.IsNullOrWhiteSpace(agentId)) pane["AgentId"] = agentId;
+        return pane;
     }
 
     /// <summary>
@@ -348,23 +274,6 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
     /// marker, or a CLI the engine lists on its bus (<see cref="EngineClis.LoginHasCli"/>, false without the engine).</summary>
     public static bool HasCli(string configDir) =>
         ClaudeLoginMarker.IsBusy(configDir) || EngineClis.LoginHasCli(configDir);
-
-    public enum WatchAction { Wait, Drop, Relaunch, Relocate }
-
-    /// <summary>What the watch loop does this tick for the <paramref name="request"/> pending on the control pipe,
-    /// if any: <c>Wait</c> (none pending, or pending but not yet idle), <c>Drop</c> (not for this CLI, or its
-    /// billing mode moved on before its idle point — <see cref="ClaudeRestartGate"/>), <c>Relaunch</c> (an ordinary
-    /// restart-resume, once idle), or <c>Relocate</c> (<c>"reason":"relocate"</c>, M.LNCH-T78, Dock/Undock) — the
-    /// Orchestrator is moving this tab elsewhere, so the loop ends the CLI here instead of restarting it.</summary>
-    public static WatchAction NextAction(RestartResumeRequest? request, int runningCliPid,
-        string? billingModePath = null, string? sessionContextDirectory = null, DateTime? nowUtc = null)
-    {
-        if (request is null) return WatchAction.Wait;
-        if (!ClaudeRestartGate.IsFor(request, runningCliPid) || !ClaudeRestartGate.StillWanted(request, billingModePath))
-            return WatchAction.Drop;
-        if (!ClaudeRestartGate.IsReady(request, sessionContextDirectory, nowUtc)) return WatchAction.Wait;
-        return request.Relocate ? WatchAction.Relocate : WatchAction.Relaunch;
-    }
 
     /// <summary>Clones the roster repo <paramref name="workingDir"/> belongs to when nothing is there yet, its progress on the
     /// tab. Null when there was nothing to clone or the clone worked, else why it failed. A missing path that isn't a roster
@@ -451,30 +360,4 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
 
     private static string NormalizedFullPath(string path) =>
         System.IO.Path.GetFullPath(path).TrimEnd(System.IO.Path.DirectorySeparatorChar, System.IO.Path.AltDirectorySeparatorChar);
-
-    /// <summary>The agent's start info before provider credentials and login: argv, working dir, NO_COLOR stripped, then --resume or the seed prompt last.</summary>
-    public static ProcessStartInfo BuildBaseStartInfo(string[] parts, string workingDir, string? resumeSession, string? prompt)
-    {
-        // Bare npm-shim names (codex, gemini, ...) have no .exe on PATH, and
-        // CreateProcessW doesn't walk PATHEXT, so resolve to the real shim first.
-        if (parts.Length == 0) throw new ArgumentException("parts must hold the executable.", nameof(parts));
-        var psi = new ProcessStartInfo(ExecutableResolver.Resolve(parts[0]))
-        {
-            UseShellExecute = false,
-            WorkingDirectory = Directory.Exists(workingDir) ? workingDir : Environment.CurrentDirectory
-        };
-        for (var i = 1; i < parts.Length; i++) psi.ArgumentList.Add(parts[i]);
-        // wt.exe can carry a stale NO_COLOR=1 that would strip every hosted agent's colors.
-        psi.EnvironmentVariables.Remove("NO_COLOR");
-        // The agent's hooks (python ...) need the live PATH, not the one this Launcher inherited (M.LNCH-T98).
-        psi.Environment["PATH"] = ExecutableResolver.LivePath();
-        if (resumeSession is not null)
-        {
-            psi.ArgumentList.Add("--resume");
-            psi.ArgumentList.Add(resumeSession);
-        }
-        else if (!string.IsNullOrWhiteSpace(prompt))
-            psi.ArgumentList.Add(prompt);
-        return psi;
-    }
 }

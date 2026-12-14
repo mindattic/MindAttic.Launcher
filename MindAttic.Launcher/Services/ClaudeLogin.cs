@@ -31,9 +31,6 @@ public static class ClaudeLogin
         }
     }
 
-    /// <summary>The login after <paramref name="request"/>: its <c>ConfigDir</c> when given, else <paramref name="current"/>.</summary>
-    public static string Next(string current, RestartResumeRequest request) => request.ConfigDir ?? current;
-
     /// <summary>Sets CLAUDE_CONFIG_DIR on <paramref name="psi"/> to <paramref name="configDir"/>, or removes it for "" (the global login).</summary>
     public static void Apply(ProcessStartInfo psi, string configDir)
     {

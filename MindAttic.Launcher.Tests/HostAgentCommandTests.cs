@@ -145,82 +145,33 @@ public sealed class HostAgentCommandTests
     }
 
     [Test]
-    public void StartInfo_strips_NO_COLOR_and_appends_the_prompt_last()
+    public void Pane_resumes_the_conversation_on_its_login_as_direct_claude()
     {
-        var prior = Environment.GetEnvironmentVariable("NO_COLOR");
-        Environment.SetEnvironmentVariable("NO_COLOR", "1");
-        try
-        {
-            var psi = HostAgentCommand.BuildBaseStartInfo(["dotnet", "--flag"], tempRoot, null, "/status");
-            Assert.Multiple(() =>
-            {
-                Assert.That(psi.EnvironmentVariables.ContainsKey("NO_COLOR"), Is.False);
-                Assert.That(psi.ArgumentList, Is.EqualTo(new[] { "--flag", "/status" }));
-                Assert.That(psi.WorkingDirectory, Is.EqualTo(tempRoot));
-            });
-        }
-        finally { Environment.SetEnvironmentVariable("NO_COLOR", prior); }
-    }
-
-    [Test]
-    public void StartInfo_resume_replaces_the_prompt_and_a_blank_prompt_adds_nothing()
-    {
-        var resumed = HostAgentCommand.BuildBaseStartInfo(["dotnet"], tempRoot, "abc", "/status");
-        var blank = HostAgentCommand.BuildBaseStartInfo(["dotnet", "-x"], tempRoot, null, "  ");
+        var pane = HostAgentCommand.BuildPane("Demo", tempRoot, "Demo", "Claude", ["dotnet", "--flag"], "abc", "/status",
+            @"C:\Users\me\.claude-accounts\a@b.com", "a@b.com", null);
         Assert.Multiple(() =>
         {
-            Assert.That(resumed.ArgumentList, Is.EqualTo(new[] { "--resume", "abc" }));
-            Assert.That(blank.ArgumentList, Is.EqualTo(new[] { "-x" }));
+            Assert.That(pane["Command"]!.AsArray().Skip(1).Select(n => n!.GetValue<string>()), Is.EqualTo(new[] { "--flag", "--resume", "abc" }));
+            Assert.That(pane["Directory"]!.GetValue<string>(), Is.EqualTo(tempRoot));
+            Assert.That(pane["ConfigDir"]!.GetValue<string>(), Is.EqualTo(@"C:\Users\me\.claude-accounts\a@b.com"));
+            Assert.That(pane["Email"]!.GetValue<string>(), Is.EqualTo("a@b.com"));
+            Assert.That(pane["DirectClaude"]!.GetValue<bool>(), Is.True);
+            Assert.That(pane.ContainsKey("AgentId"), Is.False);
         });
     }
 
-    private static RestartResumeRequest RelocateRequest(int pid = 4242) =>
-        new(null, "11111111-2222-3333-4444-555555555555", pid, @"D:\Projects\Prose", Relocate: true);
-
-    private void State(string session, string state) =>
-        File.WriteAllText(Path.Combine(tempRoot, session + ".state.json"), $$"""{"state": "{{state}}"}""");
-
     [Test]
-    public void No_pending_request_waits() =>
-        Assert.That(HostAgentCommand.NextAction(null, 4242), Is.EqualTo(HostAgentCommand.WatchAction.Wait));
-
-    [Test]
-    public void A_relocate_request_waits_until_idle()
+    public void Pane_without_resume_appends_the_prompt_last_and_a_blank_one_adds_nothing()
     {
-        State(RelocateRequest().Session, "busy");
-
-        Assert.That(HostAgentCommand.NextAction(RelocateRequest(), 4242, sessionContextDirectory: tempRoot),
-            Is.EqualTo(HostAgentCommand.WatchAction.Wait));
-    }
-
-    [Test]
-    public void An_idle_relocate_request_for_this_CLI_relocates_instead_of_relaunching()
-    {
-        State(RelocateRequest().Session, "idle");
-
-        Assert.That(HostAgentCommand.NextAction(RelocateRequest(), 4242, sessionContextDirectory: tempRoot),
-            Is.EqualTo(HostAgentCommand.WatchAction.Relocate));
-    }
-
-    [Test]
-    public void A_relocate_request_for_another_CLI_is_dropped()
-    {
-        State(RelocateRequest().Session, "idle");
-
-        Assert.That(HostAgentCommand.NextAction(RelocateRequest(pid: 4242), 5555, sessionContextDirectory: tempRoot),
-            Is.EqualTo(HostAgentCommand.WatchAction.Drop));
-    }
-
-    [Test]
-    public void An_idle_ordinary_restart_request_relaunches()
-    {
-        var request = new RestartResumeRequest("api", "11111111-2222-3333-4444-555555555555", 4242, @"D:\Projects\Prose");
-        State(request.Session, "idle");
-        var billing = Path.Combine(tempRoot, "billing.json");
-        File.WriteAllText(billing, """{"mode": "api"}""");
-
-        Assert.That(HostAgentCommand.NextAction(request, 4242, billingModePath: billing, sessionContextDirectory: tempRoot),
-            Is.EqualTo(HostAgentCommand.WatchAction.Relaunch));
+        var prompted = HostAgentCommand.BuildPane("Demo", tempRoot, null, "Claude", ["dotnet"], null, "/status", null, null, "agt-1");
+        var blank = HostAgentCommand.BuildPane("Demo", tempRoot, null, "Codex", ["dotnet", "-x"], null, "  ", null, null, null);
+        Assert.Multiple(() =>
+        {
+            Assert.That(prompted["Command"]!.AsArray().Skip(1).Select(n => n!.GetValue<string>()), Is.EqualTo(new[] { "/status" }));
+            Assert.That(prompted["AgentId"]!.GetValue<string>(), Is.EqualTo("agt-1"));
+            Assert.That(blank["Command"]!.AsArray().Skip(1).Select(n => n!.GetValue<string>()), Is.EqualTo(new[] { "-x" }));
+            Assert.That(blank["DirectClaude"]!.GetValue<bool>(), Is.False);
+        });
     }
 
     [Test]

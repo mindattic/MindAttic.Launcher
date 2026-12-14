@@ -33,8 +33,9 @@ public static class EngineApi
         $"The Orchestrator daemon isn't answering ({why}), and only it starts CLIs. Start it by running {DaemonExe}, then try again.";
 
     /// <summary>Asks the daemon to start a CLI in a terminal (<c>engine.cli.start</c>): <paramref name="login"/> is an email, or
-    /// empty for the global login; <paramref name="project"/> a roster name or a folder's full path.</summary>
-    public static EngineCallResult StartCli(string? login, string project, string provider, string? prompt, TimeSpan timeout)
+    /// empty for the global login; <paramref name="project"/> a roster name or a folder's full path; <paramref name="model"/>, when
+    /// given, the model it runs on.</summary>
+    public static EngineCallResult StartCli(string? login, string project, string provider, string? prompt, TimeSpan timeout, string? model = null)
     {
         var p = new JsonObject
         {
@@ -45,8 +46,21 @@ public static class EngineApi
             ["elevated"] = false,
         };
         if (!string.IsNullOrWhiteSpace(prompt)) p["prompt"] = prompt;
+        if (!string.IsNullOrWhiteSpace(model)) p["model"] = model.Trim();
         return Call("engine.cli.start", p, timeout);
     }
+
+    /// <summary>Asks the daemon to start the whole tab request <paramref name="pane"/> (PaneBroker's JSON) exactly as given
+    /// (<c>engine.cli.start</c>'s <c>pane</c>, as Helm's <c>NewCli.StartPaneThroughEngine</c> sends it): a resumed conversation's
+    /// <c>claude --resume</c> (M.LNCH-T267). <paramref name="login"/> and <paramref name="project"/> are then only for its log.</summary>
+    public static EngineCallResult StartPane(string? login, string project, JsonObject pane, TimeSpan timeout) =>
+        Call("engine.cli.start", new JsonObject
+        {
+            ["login"] = login?.Trim() ?? "",
+            ["project"] = project,
+            ["mode"] = "terminal",
+            ["pane"] = pane.ToJsonString(),
+        }, timeout);
 
     /// <summary>Asks the daemon to run <paramref name="commandLine"/> as it is in <paramref name="project"/> (a roster name or a
     /// folder's full path) under a TermHost of its own, titled <paramref name="title"/> (<c>engine.cli.start</c>'s

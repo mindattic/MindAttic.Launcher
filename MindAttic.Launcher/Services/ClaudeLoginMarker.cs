@@ -5,7 +5,7 @@ namespace MindAttic.Launcher.Services;
 
 /// <summary>
 /// Marks a Claude login as "has a CLI right now" (M.LNCH-T53), using the same named-pipe idiom
-/// <see cref="HostInputPipeServer"/> and <see cref="HostControlPipeServer"/> use to claim a tab-scoped name:
+/// <see cref="HostInputPipeServer"/> uses to claim a tab-scoped name:
 /// a single-instance pipe (<c>maxNumberOfServerInstances: 1</c>) that simply fails to be created when another
 /// one for the same login already exists. Nothing is ever sent on it — its mere existence is the marker, so
 /// there's no connection to wait for and no payload to parse. A host creates one for the login it starts on

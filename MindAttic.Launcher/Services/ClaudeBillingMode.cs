@@ -20,14 +20,6 @@ public static class ClaudeBillingMode
     public static string DefaultPath => Path.Combine(SessionContextDirectory, "billing.json");
 
     /// <summary>
-    /// The billing a hosted CLI keeps after <paramref name="request"/> (M.LNCH-T67), on top of the mode: a failover's
-    /// <c>billing</c> is the CLI's own and holds for its later restarts; any other request with a <c>billing</c> puts it
-    /// back on the mode (null); a request without one (a login move) keeps <paramref name="current"/>.
-    /// </summary>
-    public static string? Next(string? current, RestartResumeRequest request) =>
-        request.Failover ? request.Billing : request.Billing is null ? current : null;
-
-    /// <summary>
     /// The billing a login folder carries itself (M.ORCH-T906): <see cref="Api"/> when its <c>mindattic-account.json</c> says
     /// <c>"billing": "api"</c>, which is how MindAttic.Orchestrator marks the Vault API key's own identity (a login folder with no
     /// claude.ai sign-in, whose every CLI bills the key); null for any other folder, the global login, or one that can't be read.
