@@ -116,6 +116,20 @@ public sealed class ProjectActionMenu(
         var tab = wt.BuildAgentTab(current, provider, ExePath.Release, prompt: prompt);
         if (WindowsTerminalLauncher.IsClaude(provider) && PerCliEmail(tab.Command) is { } email && EngineClis.Available())
         {
+            // UI or raw CLI (M.LNCH-T263): the engine path is the UI's (Helm, once it's split from Orchestrator); a raw CLI is
+            // the Launcher's own tab, with no engine, TermHost or ChatHost in between, for steering by hand while the UI settles.
+            var how = Menu.Prompt($"Open {Markup.Escape(current.Name)} in the UI or as a raw CLI?", new List<MenuItem>
+            {
+                new() { Name = "Raw CLI", Description = $"{provider.Name} in its own Windows Terminal tab on {email}, outside the engine", Tag = "raw" },
+                new() { Name = "UI", Description = "through the engine (orchestrator start), shown in the dashboard", Tag = "ui" },
+            });
+            if (how?.Tag is not string mode) return false;
+            if (mode == "raw")
+            {
+                wt.Open(tab);
+                Thread.Sleep(800);
+                return true;
+            }
             Screen.Header(current.Name, "Starting");
             AnsiConsole.MarkupLine($"  [grey50]Starting {Markup.Escape(provider.Name)} in[/] [cyan1]{Markup.Escape(current.Name)}[/] [grey50]on {Markup.Escape(email)} through the engine…[/]");
             var started = EngineClis.Start(current.Name, provider.Key, email, prompt,
