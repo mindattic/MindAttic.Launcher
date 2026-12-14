@@ -103,55 +103,37 @@ public sealed class ProjectActionMenu(
     }
 
     /// <summary>
-    /// Opens <paramref name="current"/>'s agent CLI. A Claude CLI on a per-CLI login goes through the engine when it's installed
-    /// and running (M.LNCH-T260): <c>orchestrator start &lt;repo&gt; --account &lt;email&gt; --window</c> runs it under the engine's own
-    /// TermHost, so it shows in Helm, and opens it as a tab in that login's own Windows Terminal window. Without the engine, for
-    /// another provider, or on the global login (which the engine never starts on), it is the Launcher's own <c>host</c> tab as
-    /// before. When the engine refuses, its reason is shown and the Launcher's own tab is offered instead. False when nothing opened.
+    /// Opens <paramref name="current"/>'s agent CLI by asking the Orchestrator daemon (M.LNCH-T265): only the daemon starts a CLI,
+    /// under its own TermHost on the session's login. When the daemon refuses or can't be reached, that is shown and nothing
+    /// starts; the Launcher never starts the CLI itself. False when nothing opened.
     /// </summary>
     private bool OpenAgent(Project current, string? prompt)
     {
         Screen.Working();
-        ExePath.EnsureFresh();
         var tab = wt.BuildAgentTab(current, provider, ExePath.Release, prompt: prompt);
-        if (WindowsTerminalLauncher.IsClaude(provider) && PerCliEmail(tab.Command) is { } email && EngineClis.Available())
+        return StartThroughDaemon(store, current.Name, PerCliEmail(tab.Command), current.Name, provider, prompt);
+    }
+
+    /// <summary>
+    /// Asks the daemon (<c>engine.cli.start</c>) for <paramref name="provider"/>'s CLI in <paramref name="project"/> (a roster name or
+    /// a full path) on <paramref name="email"/>'s login, or the global login when null, waiting the Launcher's
+    /// <see cref="AppSettings.EngineTimeoutSeconds"/>. Its refusal, or that it isn't running and how to start it, is shown.
+    /// </summary>
+    internal static bool StartThroughDaemon(SettingsStore store, string title, string? email, string project, AgentProvider provider, string? prompt)
+    {
+        var timeout = TimeSpan.FromSeconds(Math.Max(1, store.Load().EngineTimeoutSeconds));
+        var started = EngineApi.StartCli(email, project, provider.Key, prompt, timeout);
+        if (started.Ok)
         {
-            // UI or raw CLI (M.LNCH-T263): the engine path is the UI's (Helm, once it's split from Orchestrator); a raw CLI is
-            // the Launcher's own tab, with no engine, TermHost or ChatHost in between, for steering by hand while the UI settles.
-            var how = Menu.Prompt($"Open {Markup.Escape(current.Name)} in the UI or as a raw CLI?", new List<MenuItem>
-            {
-                new() { Name = "Raw CLI", Description = $"{provider.Name} in its own Windows Terminal tab on {email}, outside the engine", Tag = "raw" },
-                new() { Name = "UI", Description = "through the engine (orchestrator start), shown in the dashboard", Tag = "ui" },
-            });
-            if (how?.Tag is not string mode) return false;
-            if (mode == "raw")
-            {
-                wt.Open(tab);
-                Thread.Sleep(800);
-                return true;
-            }
-            Screen.Header(current.Name, "Starting");
-            AnsiConsole.MarkupLine($"  [grey50]Starting {Markup.Escape(provider.Name)} in[/] [cyan1]{Markup.Escape(current.Name)}[/] [grey50]on {Markup.Escape(email)} through the engine…[/]");
-            var started = EngineClis.Start(current.Name, provider.Key, email, prompt,
-                line => AnsiConsole.MarkupLine($"  [grey50]{Markup.Escape(line)}[/]"));
-            if (started.Started)
-            {
-                Thread.Sleep(800);
-                return true;
-            }
-            if (started.Ran)
-            {
-                var choice = Menu.Prompt($"The engine didn't start it (exit {started.ExitCode}). Open it in a Launcher tab instead?", new List<MenuItem>
-                {
-                    new() { Name = "Open a Launcher tab", Description = "mindattic host, outside the engine", Tag = true },
-                    new() { Name = "Cancel", Description = "open nothing", Tag = false },
-                });
-                if (choice?.Tag is not true) return false;
-            }
+            Thread.Sleep(800);
+            return true;
         }
-        wt.Open(tab);
-        Thread.Sleep(800);
-        return true;
+        Screen.Header(title, "Not started");
+        Screen.Notice(started.Reached
+            ? $"[red]The Orchestrator daemon didn't start {Markup.Escape(provider.Name)}:[/] [grey50]{Markup.Escape(started.Message)}[/]"
+            : $"[red]{Markup.Escape(started.Message)}[/]");
+        Screen.PressAnyKey();
+        return false;
     }
 
     /// <summary>The per-CLI login's email a Claude tab's <c>--config-dir</c> names (a <c>.claude-accounts\&lt;email&gt;</c> folder);

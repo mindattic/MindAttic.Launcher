@@ -177,10 +177,10 @@ public sealed class OpenProjectMenu(SettingsStore store, AgentProviderRegistry p
         if (provider is null) return;
         // Who this opens as was already decided for the whole session at Launcher startup (M.LNCH-T71).
 
+        // The daemon starts it (M.LNCH-T265); the tab is built only for the session's login.
         Screen.Working();
-        ExePath.EnsureFresh();
-        wt.Open(wt.BuildAgentTabAtPath($"General [{provider.Key}]", root, provider, ExePath.Release));
-        Thread.Sleep(800);
+        var tab = wt.BuildAgentTabAtPath($"General [{provider.Key}]", root, provider, ExePath.Release);
+        ProjectActionMenu.StartThroughDaemon(store, "General Prompt", ProjectActionMenu.PerCliEmail(tab.Command), root, provider, prompt: null);
     }
 
     /// <summary>

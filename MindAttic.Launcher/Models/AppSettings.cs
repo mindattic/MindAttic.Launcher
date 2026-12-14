@@ -22,6 +22,11 @@ public sealed class AppSettings
         Help = "Each CLI the menus can start. The model is the --model in its run command; remove --model to use the CLI default.")]
     [SettingCollection(ItemName = "agent CLI", ItemLabel = nameof(AgentProvider.Name))]
     public List<AgentProvider> AgentProviders { get; set; } = new();
+
+    /// <summary>How long the Launcher waits for the Orchestrator daemon to answer a CLI start (M.LNCH-T265).</summary>
+    [Setting("Daemon answer time limit (seconds)", Group = "Agent CLIs", Order = 2,
+        Help = "Every CLI is started by the Orchestrator daemon; the Launcher asks it and waits this long for an answer before saying it isn't running.")]
+    public int EngineTimeoutSeconds { get; set; } = 10;
     [Setting("Projects", Group = "Projects", Order = 1,
         Help = "The roster. Repos tagged 'wip' on GitHub are added and removed automatically on every launch.")]
     [SettingCollection(ItemName = "project", ItemLabel = nameof(Project.Name))]
