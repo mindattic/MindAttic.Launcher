@@ -139,6 +139,10 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
         var showAccountInTitle = false;
         if (isClaude)
         {
+            // Which logins already have a CLI: the Launcher's own host tabs (their login marker) and, with the engine running,
+            // every CLI it runs under its TermHosts, read from the bus's clis kind (M.LNCH-T260, M.ORCH-T4979), so a CLI started
+            // through orchestrator start --window counts too. Without the engine only the markers count, as before.
+            ClaudeAccountCatalog.BusyOverride ??= HasCli;
             if (!string.IsNullOrWhiteSpace(settings.Account))
             {
                 var picked = ClaudeAccountResolver.Resolve(settings.Account, interactive: false);
@@ -339,6 +343,11 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
                 warn($"    {line.TrimEnd()}");
         }
     }
+
+    /// <summary>True when the login whose folder is <paramref name="configDir"/> already runs a CLI: a Launcher host tab's login
+    /// marker, or a CLI the engine lists on its bus (<see cref="EngineClis.LoginHasCli"/>, false without the engine).</summary>
+    public static bool HasCli(string configDir) =>
+        ClaudeLoginMarker.IsBusy(configDir) || EngineClis.LoginHasCli(configDir);
 
     public enum WatchAction { Wait, Drop, Relaunch, Relocate }
 

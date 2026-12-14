@@ -46,10 +46,7 @@ public sealed class ProjectActionMenu(
                     if (!EnsureOnDisk(ref current)) break;
                     // Who this opens as was already decided for the whole session at Launcher startup
                     // (M.LNCH-T71): the tab just goes straight to that login, no question asked here.
-                    Screen.Working();
-                    ExePath.EnsureFresh();
-                    wt.Open(wt.BuildAgentTab(current, provider, ExePath.Release));
-                    Thread.Sleep(800);
+                    if (!OpenAgent(current, prompt: null)) break;
                     return;
 
                 case "runcmd":
@@ -99,13 +96,66 @@ public sealed class ProjectActionMenu(
                 case "publish-mod":
                     if (!EnsureOnDisk(ref current)) break;
                     // The mod flow writes a changelog and reviews the README, so it runs in an agent: /publish (M.LNCH-T250).
-                    Screen.Working();
-                    ExePath.EnsureFresh();
-                    wt.Open(wt.BuildAgentTab(current, provider, ExePath.Release, prompt: "/publish"));
-                    Thread.Sleep(800);
+                    if (!OpenAgent(current, prompt: "/publish")) break;
                     return;
             }
         }
+    }
+
+    /// <summary>
+    /// Opens <paramref name="current"/>'s agent CLI. A Claude CLI on a per-CLI login goes through the engine when it's installed
+    /// and running (M.LNCH-T260): <c>orchestrator start &lt;repo&gt; --account &lt;email&gt; --window</c> runs it under the engine's own
+    /// TermHost, so it shows in Helm, and opens it as a tab in that login's own Windows Terminal window. Without the engine, for
+    /// another provider, or on the global login (which the engine never starts on), it is the Launcher's own <c>host</c> tab as
+    /// before. When the engine refuses, its reason is shown and the Launcher's own tab is offered instead. False when nothing opened.
+    /// </summary>
+    private bool OpenAgent(Project current, string? prompt)
+    {
+        Screen.Working();
+        ExePath.EnsureFresh();
+        var tab = wt.BuildAgentTab(current, provider, ExePath.Release, prompt: prompt);
+        if (WindowsTerminalLauncher.IsClaude(provider) && PerCliEmail(tab.Command) is { } email && EngineClis.Available())
+        {
+            Screen.Header(current.Name, "Starting");
+            AnsiConsole.MarkupLine($"  [grey50]Starting {Markup.Escape(provider.Name)} in[/] [cyan1]{Markup.Escape(current.Name)}[/] [grey50]on {Markup.Escape(email)} through the engine…[/]");
+            var started = EngineClis.Start(current.Name, provider.Key, email, prompt,
+                line => AnsiConsole.MarkupLine($"  [grey50]{Markup.Escape(line)}[/]"));
+            if (started.Started)
+            {
+                Thread.Sleep(800);
+                return true;
+            }
+            if (started.Ran)
+            {
+                var choice = Menu.Prompt($"The engine didn't start it (exit {started.ExitCode}). Open it in a Launcher tab instead?", new List<MenuItem>
+                {
+                    new() { Name = "Open a Launcher tab", Description = "mindattic host, outside the engine", Tag = true },
+                    new() { Name = "Cancel", Description = "open nothing", Tag = false },
+                });
+                if (choice?.Tag is not true) return false;
+            }
+        }
+        wt.Open(tab);
+        Thread.Sleep(800);
+        return true;
+    }
+
+    /// <summary>The per-CLI login's email a Claude tab's <c>--config-dir</c> names (a <c>.claude-accounts\&lt;email&gt;</c> folder);
+    /// null for the global login or no login named.</summary>
+    internal static string? PerCliEmail(IReadOnlyList<string> command)
+    {
+        for (var i = 0; i < command.Count - 1; i++)
+        {
+            if (command[i] != "--config-dir") continue;
+            var dir = command[i + 1].TrimEnd('\\', '/');
+            var parent = Path.GetDirectoryName(dir);
+            if (parent is null || !string.Equals(Path.GetFullPath(parent).TrimEnd('\\', '/'),
+                    Path.GetFullPath(ClaudeAccountCatalog.DefaultAccountsRoot).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
+                return null;
+            var email = Path.GetFileName(dir);
+            return email.Contains('@') ? email : null;
+        }
+        return null;
     }
 
     /// <summary>
