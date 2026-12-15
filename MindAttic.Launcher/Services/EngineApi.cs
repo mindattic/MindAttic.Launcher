@@ -13,7 +13,7 @@ public readonly record struct EngineCallResult(bool Reached, bool Ok, string? Id
 /// The Orchestrator daemon's Engine API (M.LNCH-T265, M.ORCH-T5041): the daemon is the only process that starts or stops a CLI,
 /// so the Launcher asks it here instead of starting claude or a TermHost itself. One call is one connection: the socket named by
 /// <c>uihost.json</c> in <c>%LOCALAPPDATA%\MindAttic\Orchestrator.Engine</c>, <c>session.hello</c> with the token in
-/// <c>uihost.token</c> beside it, the call, then closed (Helm's <c>EngineDirect</c>). Never throws.
+/// <c>uihost.token</c> beside it, the call, then closed (SideBar's <c>EngineDirect</c>). Never throws.
 /// </summary>
 public static class EngineApi
 {
@@ -51,7 +51,7 @@ public static class EngineApi
     }
 
     /// <summary>Asks the daemon to start the whole tab request <paramref name="pane"/> (PaneBroker's JSON) exactly as given
-    /// (<c>engine.cli.start</c>'s <c>pane</c>, as Helm's <c>NewCli.StartPaneThroughEngine</c> sends it): a resumed conversation's
+    /// (<c>engine.cli.start</c>'s <c>pane</c>, as SideBar's <c>NewCli.StartPaneThroughEngine</c> sends it): a resumed conversation's
     /// <c>claude --resume</c> (M.LNCH-T267). <paramref name="login"/> and <paramref name="project"/> are then only for its log.</summary>
     public static EngineCallResult StartPane(string? login, string project, JsonObject pane, TimeSpan timeout) =>
         Call("engine.cli.start", new JsonObject

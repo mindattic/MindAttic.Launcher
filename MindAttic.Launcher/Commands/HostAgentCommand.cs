@@ -194,7 +194,7 @@ public sealed class HostAgentCommand : Command<HostAgentCommand.Settings>
         return 3;
     }
 
-    /// <summary>The tab request (PaneBroker's JSON, Helm's <c>PaneRequest</c>) the daemon starts exactly as given: the provider's
+    /// <summary>The tab request (PaneBroker's JSON, SideBar's <c>PaneRequest</c>) the daemon starts exactly as given: the provider's
     /// command with <c>--resume</c> or the seed prompt last, its login folder, and for Claude <c>DirectClaude</c>, so the daemon sets
     /// <c>CLAUDE_CONFIG_DIR</c> and the login's token on the CLI itself.</summary>
     public static JsonObject BuildPane(string title, string workingDir, string? repo, string providerKey, string[] parts,

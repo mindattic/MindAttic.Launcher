@@ -19,14 +19,14 @@ public sealed record ClaudeAccountOption(
     bool HasCli,
     bool IsAutoPick)
 {
-    /// <summary>The name Helm shows for this login (the engine's <c>logins</c> list, M.LNCH-T259); null when the engine
+    /// <summary>The name SideBar shows for this login (the engine's <c>logins</c> list, M.LNCH-T259); null when the engine
     /// isn't running.</summary>
     public string? DisplayName { get; init; }
 
     /// <summary>Whether the engine has this login locked, so it takes no work (M.LNCH-T259); false without the engine.</summary>
     public bool Locked { get; init; }
 
-    /// <summary>A short label for a prompt or a tab title: the email (after Helm's name for it, when the engine gives
+    /// <summary>A short label for a prompt or a tab title: the email (after SideBar's name for it, when the engine gives
     /// one), or "the global login" (with its own email in parentheses when known) for the global login — echoes
     /// <see cref="ClaudeLogin.Describe"/>'s wording.</summary>
     public string Describe() => IsGlobal
@@ -66,7 +66,7 @@ public static class ClaudeAccountCatalog
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude-accounts");
 
     /// <summary>The per-CLI logins (each an email): with the engine running and the default accounts root, the engine's
-    /// own list in Helm's order (M.LNCH-T259), each one that has its login folder here; otherwise the folder names under
+    /// own list in SideBar's order (M.LNCH-T259), each one that has its login folder here; otherwise the folder names under
     /// <paramref name="accountsRoot"/>, sorted — empty when the folder doesn't exist, i.e. no per-CLI login has ever been
     /// added on this machine.</summary>
     public static IReadOnlyList<string> PerCliLogins(string? accountsRoot = null)
@@ -117,7 +117,7 @@ public static class ClaudeAccountCatalog
         var root = accountsRoot ?? DefaultAccountsRoot;
         var globalEmail = GlobalEmailOverride is not null ? GlobalEmailOverride() : ReadGlobalEmail();
 
-        // The engine's list (M.LNCH-T259) when it's running: Helm's logins, in Helm's order, with its usage, names and locks.
+        // The engine's list (M.LNCH-T259) when it's running: SideBar's logins, in SideBar's order, with its usage, names and locks.
         // Without it, scan the folders and ask orchestrator accounts --json for usage, as before.
         var engine = EngineEntries(accountsRoot);
         var roster = engine is not null

@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace MindAttic.Launcher.Services;
 
-/// <summary>One CLI as the engine has it (the app bus's <c>clis</c> kind, M.ORCH-T4979; the fields this side reads of Helm's
+/// <summary>One CLI as the engine has it (the app bus's <c>clis</c> kind, M.ORCH-T4979; the fields this side reads of SideBar's
 /// <c>CliList</c>). <see cref="Login"/> is the login's email, null for the global login.</summary>
 public sealed record EngineCli(string Session, string? Login, string? Repo, string? Kind, int? Pid, bool Window, string? State);
 
@@ -25,7 +25,7 @@ public static class EngineClis
     private static DateTime cachedAtUtc = DateTime.MinValue;
 
     /// <summary>The daemon's subscriber pipe: <c>mindattic-orchestrator-status-&lt;user&gt;</c>, every character of the user name
-    /// that isn't a letter or digit made a <c>-</c> (docs/app-bus.md in MindAttic.Helm).</summary>
+    /// that isn't a letter or digit made a <c>-</c> (docs/app-bus.md in MindAttic.SideBar).</summary>
     public static string BusPipeName =>
         "mindattic-orchestrator-status-" + new string(Environment.UserName.Select(c => char.IsLetterOrDigit(c) ? c : '-').ToArray());
 

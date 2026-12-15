@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace MindAttic.Launcher.Services;
 
-/// <summary>One login as the engine has it (the app bus's <c>logins</c> kind, M.ORCH-T4978; the fields this side reads of Helm's
+/// <summary>One login as the engine has it (the app bus's <c>logins</c> kind, M.ORCH-T4978; the fields this side reads of SideBar's
 /// <c>LoginEntry</c>).</summary>
 public sealed record EngineLogin(
     string Email,
@@ -20,9 +20,9 @@ public sealed record EngineLogin(
 
 /// <summary>
 /// This machine's logins as the engine (MindAttic.Orchestrator's daemon) publishes them on its app bus (M.LNCH-T259): the
-/// <c>logins</c> kind's latest list, which the daemon hands every subscriber as it connects (docs/app-bus.md in MindAttic.Helm).
+/// <c>logins</c> kind's latest list, which the daemon hands every subscriber as it connects (docs/app-bus.md in MindAttic.SideBar).
 /// The Launcher reads its account menu, names, colours, sign-ins and locks here instead of scanning <c>.claude-accounts</c>, so it
-/// shows exactly what Helm does. Null when the engine isn't running (no status pipe), or it sent no list in time: callers then scan
+/// shows exactly what SideBar does. Null when the engine isn't running (no status pipe), or it sent no list in time: callers then scan
 /// on their own as before, so several logins' CLIs keep working without the engine. Read at most once per <see cref="CacheFor"/>.
 /// Never throws.
 /// </summary>

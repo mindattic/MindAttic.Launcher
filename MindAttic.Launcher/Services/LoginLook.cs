@@ -9,8 +9,8 @@ namespace MindAttic.Launcher.Services;
 /// from <see cref="AccountScope.LookFileName"/> in the login's folder (<c>alias</c>, <c>initials</c>, <c>tabColor</c>) while
 /// that file is for the login's email; without one, the email's part before the @ names the window and its first two
 /// letters are the initials, and the color is picked from the email. While the engine is running (M.LNCH-T259) the login's
-/// name (<see cref="Alias"/>) and its color are Helm's own, from the engine's <c>logins</c> list (<see cref="EngineLogins"/>), so
-/// the Launcher shows a login exactly as Helm does; the window name and the initials keep the stored rule above, the one Helm's
+/// name (<see cref="Alias"/>) and its color are SideBar's own, from the engine's <c>logins</c> list (<see cref="EngineLogins"/>), so
+/// the Launcher shows a login exactly as SideBar does; the window name and the initials keep the stored rule above, the one SideBar's
 /// own terminal tabs are grouped and badged by.
 /// </summary>
 public sealed record LoginLook(string Window, string Initials, string TabColor)

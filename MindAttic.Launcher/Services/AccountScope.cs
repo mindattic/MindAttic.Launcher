@@ -31,7 +31,7 @@ public sealed record AccountScope(string Email, string ConfigDir, string Alias)
         return e;
     }
 
-    /// <summary>The scope for <paramref name="email"/> as its login folder stands now (its alias read afresh: Helm's name for it
+    /// <summary>The scope for <paramref name="email"/> as its login folder stands now (its alias read afresh: SideBar's name for it
     /// from the engine's <c>logins</c> list when the engine is running and this is the default accounts root, M.LNCH-T259, else
     /// the folder's own); null when <paramref name="email"/> isn't an email address.</summary>
     public static AccountScope? For(string email, string? accountsRoot = null)
