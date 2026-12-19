@@ -2,7 +2,7 @@
 # MindAttic.Launcher
 
 <!-- mindattic:showcase -->
-**[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/mindattic-launcher/)**
+[![MindAttic.Launcher tour](https://mindattic.com/projects/mindattic-launcher/shots/mindattic-launcher-shot-00.jpg)](https://mindattic.com/projects/mindattic-launcher/)
 <!-- /mindattic:showcase -->
 
 One Windows console for a whole workspace of repos: open any project in a colored Windows Terminal tab running Claude, Codex, Gemini or Kimi, commit and push everything at once, and back up files plus SQL databases.
