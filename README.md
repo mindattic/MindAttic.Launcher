@@ -1,6 +1,10 @@
 <!-- mindattic:readme-pointer v1 | Generated from MindAttic.Agency/shared/readme-pointer (MAT-T355). The documentation lives on the MindAttic wiki; this repo's former README is docs/overview.md, which the wiki uses as its front page. Edit docs/, not this file. -->
 # MindAttic.Launcher
 
+<!-- mindattic:showcase -->
+**[&#9654; Watch the tour and see screenshots on mindattic.com](https://mindattic.com/projects/mindattic-launcher/)**
+<!-- /mindattic:showcase -->
+
 One Windows console for a whole workspace of repos: open any project in a colored Windows Terminal tab running Claude, Codex, Gemini or Kimi, commit and push everything at once, and back up files plus SQL databases.
 
 ## [Read the documentation &rarr;](https://mindattic.com/wiki/docs/index.php?title=MindAttic.Launcher)
