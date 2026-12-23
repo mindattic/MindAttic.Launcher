@@ -32,7 +32,7 @@ Azure dependency, and every menu flow and exit code is covered by a test.
   `release-app.ps1`, MindAttic.Deploy or a `/publish` agent tab (E13).
 ### 2.2 Never in the product
 - Creating new GitHub repos from the Launcher (M.LNCH-T120): new repos go through
-  `mindattic-agent-standard/clone-repo.ps1`.
+  `MindAttic.Agency/clone-repo.ps1`.
 - Any Azure menu, Kickstart, blob upload or Azure SQL backup path (M.LNCH-T136, T137): Azure is decommissioned
   (MAT-T297).
 - Retiring MindAttic.Bob's leftovers (M.LNCH-T23): Bob is archived and the leftovers are harmless.

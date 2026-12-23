@@ -5,8 +5,8 @@ namespace MindAttic.Launcher.Services;
 
 /// <summary>
 /// Best-effort, fire-and-forget provisioning of this workspace's shared CLI abilities/hooks
-/// (<c>mindattic-agent-standard/render-abilities.ps1</c> + <c>install-hooks.ps1</c>, built by
-/// MAT-T93/94/95/96 in MindAttic.Agency) right before <see cref="Commands.HostAgentCommand"/>
+/// (<c>MindAttic.Agency/render-abilities.ps1</c> + <c>install-hooks.ps1</c>, built by
+/// MAT-T93/94/95/96; found through <see cref="AgentStandard"/>) right before <see cref="Commands.HostAgentCommand"/>
 /// actually starts a provider's CLI (M.LNCH-T113). Closes the one gap those tickets left open: an
 /// edit to <c>shared/abilities/*.md</c> or <c>shared/hooks/*.py</c> only reached Codex/Kimi/agy/Claude
 /// once a human remembered to rerun both scripts by hand — "going forward any enhancement to any
@@ -30,10 +30,6 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class AgentProvisioning
 {
-    /// <summary>The mirrored, read-only-from-here copy of MindAttic.Agency's scripts/shared content
-    /// that sits beside every project repo under <see cref="ExePath.WorkspaceRoot"/>.</summary>
-    public const string ScriptsDirName = "mindattic-agent-standard";
-
     private const string RenderAbilitiesScript = "render-abilities.ps1";
     private const string InstallHooksScript = "install-hooks.ps1";
 
@@ -67,8 +63,8 @@ public static class AgentProvisioning
         warn ??= static message => Serilog.Log.Warning("AgentProvisioning: {Message}", message);
         try
         {
-            var scriptsDir = Path.Combine(workspaceRoot ?? ExePath.WorkspaceRoot, ScriptsDirName);
-            // Not every checkout has the mirror sibling repo (e.g. a dev machine missing it) — quietly
+            var scriptsDir = AgentStandard.FolderWith(workspaceRoot ?? ExePath.WorkspaceRoot, RenderAbilitiesScript);
+            // Not every checkout has MindAttic.Agency or its copy beside it (e.g. a dev machine missing both) — quietly
             // skip rather than warn on every single launch for a condition that isn't going to change
             // until someone clones it.
             if (!Directory.Exists(scriptsDir)) return;

@@ -12,7 +12,7 @@ public sealed record KickstartDatabase(
 public sealed record KickstartApp(string Name, string? State, string? Rg, string Url, KickstartDatabase? Database);
 
 /// <summary>
-/// The Launcher's way into <c>mindattic-agent-standard\kickstart.ps1</c> (MAT-T166, /kickstart): it lists the
+/// The Launcher's way into <c>MindAttic.Agency\kickstart.ps1</c> (MAT-T166, /kickstart): it lists the
 /// Azure web apps and databases and wakes a sleeping app or serverless database. The script is the one
 /// implementation; this only runs it (its <c>-Json</c> output where the Launcher needs data, its plain text
 /// where a person reads along) and parses what comes back. Used by the Azure menu (M.LNCH-T136) and by the
@@ -42,9 +42,9 @@ public sealed class KickstartService
         run = runner ?? DefaultRun;
     }
 
-    /// <summary><c>{workspace root}\mindattic-agent-standard\kickstart.ps1</c>.</summary>
+    /// <summary>kickstart.ps1 as <see cref="AgentStandard"/> finds it under the workspace root.</summary>
     public static string DefaultScriptPath() =>
-        Path.Combine(ExePath.WorkspaceRoot, "mindattic-agent-standard", "kickstart.ps1");
+        AgentStandard.PathTo(ExePath.WorkspaceRoot, "kickstart.ps1");
 
     public bool ScriptExists => File.Exists(ScriptPath);
 

@@ -7,7 +7,7 @@ namespace MindAttic.Launcher.Services;
 /// holding <c>{GitHubOwner, Topic, Workspace, TempFolder, ReleaseFolder}</c>, with the user environment variables
 /// <c>MINDATTIC_WORKSPACE</c> / <c>MINDATTIC_TEMP</c> / <c>MINDATTIC_RELEASE</c> ahead of the file. Any value missing (or the whole file, on a
 /// machine set up before it existed) falls back to mindattic / wip / the folder above the Launcher repo or
-/// <c>D:\Projects\MindAttic</c> / <c>R:\</c> - the same order as mindattic-agent-standard's <c>shared\paths.ps1</c>.
+/// <c>D:\Projects\MindAttic</c> / <c>R:\</c> - the same order as MindAttic.Agency's <c>shared\paths.ps1</c>.
 /// </summary>
 public sealed record SetupConfig(string GitHubOwner, string Topic, string Workspace, string TempFolder = SetupConfig.DefaultTempFolder)
 {

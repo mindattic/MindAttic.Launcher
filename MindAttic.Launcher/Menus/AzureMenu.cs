@@ -9,7 +9,7 @@ namespace MindAttic.Launcher.Menus;
 /// action is one row in <see cref="Items"/> plus one case in <see cref="Run"/>, so a new Azure item is a two-line
 /// addition. Its first item is Kickstart: every web app with its state and its database's status, then wake
 /// one app or all of them, printing each woken app's URL (as /kickstart does, MAT-T167). Everything goes through
-/// <c>mindattic-agent-standard\kickstart.ps1</c>, the one implementation of it.
+/// <c>MindAttic.Agency\kickstart.ps1</c>, the one implementation of it.
 /// </summary>
 public sealed class AzureMenu(KickstartService kickstart)
 {

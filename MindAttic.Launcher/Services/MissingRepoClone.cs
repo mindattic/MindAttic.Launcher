@@ -6,7 +6,7 @@ namespace MindAttic.Launcher.Services;
 /// <summary>
 /// "Download one app; it fetches what it needs when it needs it" (M.LNCH-T235): a roster repo (tagged with the setup's
 /// topic on GitHub) that isn't on this machine yet is still offered, marked <see cref="NotClonedNote"/>, and opening a CLI
-/// on it clones it first through <c>mindattic-agent-standard\clone-repo.ps1</c> (the only sanctioned way to add a repo to
+/// on it clones it first through <c>MindAttic.Agency\clone-repo.ps1</c> (the only sanctioned way to add a repo to
 /// the workspace; never a bare <c>git clone</c>), then starts the CLI there.
 /// </summary>
 public sealed class MissingRepoClone
@@ -31,8 +31,8 @@ public sealed class MissingRepoClone
     public static MissingRepoClone FromSettings(AppSettings settings) =>
         new(SetupConfig.Load(), settings.CloneRepoTimeoutMinutes);
 
-    /// <summary><c>{workspace}\mindattic-agent-standard\clone-repo.ps1</c>.</summary>
-    public string ScriptPath => Path.Combine(setup.Workspace, "mindattic-agent-standard", "clone-repo.ps1");
+    /// <summary>clone-repo.ps1 as <see cref="AgentStandard"/> finds it under the workspace.</summary>
+    public string ScriptPath => AgentStandard.PathTo(setup.Workspace, "clone-repo.ps1");
 
     /// <summary>No folder, or an empty one: nothing on this machine to start a CLI in yet.</summary>
     public static bool NeedsClone(string path)

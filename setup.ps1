@@ -52,8 +52,10 @@ $ErrorActionPreference = 'Stop'
 $repo      = $PSScriptRoot
 $deployPs1 = Join-Path $repo 'run.ps1'
 $slnx      = Join-Path $repo 'MindAttic.Launcher.slnx'
-$pathsPs1  = Join-Path (Split-Path -Parent $repo) 'mindattic-agent-standard\shared\paths.ps1'
-$release   = if (Test-Path -LiteralPath $pathsPs1) { . $pathsPs1; Get-MindAtticRelease }
+$pathsPs1  = 'MindAttic.Agency', 'mindattic-agent-standard' |
+             ForEach-Object { Join-Path (Split-Path -Parent $repo) "$_\shared\paths.ps1" } |
+             Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+$release   = if ($pathsPs1) { . $pathsPs1; Get-MindAtticRelease }
              elseif ($env:MINDATTIC_RELEASE) { $env:MINDATTIC_RELEASE }
              elseif ($env:MINDATTIC_TEMP) { Join-Path $env:MINDATTIC_TEMP 'Apps' }
              else { 'R:\Apps' }

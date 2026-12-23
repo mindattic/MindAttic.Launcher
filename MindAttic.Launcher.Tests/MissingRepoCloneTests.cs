@@ -39,9 +39,9 @@ public sealed class MissingRepoCloneTests
             return exit;
         });
 
-    private void MakeScript()
+    private void MakeScript(string folder = AgentStandard.AgencyDirName)
     {
-        var dir = Path.Combine(workspace, "mindattic-agent-standard");
+        var dir = Path.Combine(workspace, folder);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "clone-repo.ps1"), "# fake");
     }
@@ -99,8 +99,27 @@ public sealed class MissingRepoCloneTests
 
         Assert.That(error, Is.Null);
         Assert.That(runs, Has.Count.EqualTo(1));
-        Assert.That(runs[0].Script, Is.EqualTo(Path.Combine(workspace, "mindattic-agent-standard", "clone-repo.ps1")));
+        Assert.That(runs[0].Script, Is.EqualTo(Path.Combine(workspace, "MindAttic.Agency", "clone-repo.ps1")));
         Assert.That(runs[0].Timeout, Is.EqualTo(TimeSpan.FromMinutes(7)));
+    }
+
+    [Test]
+    public void Clone_falls_back_to_the_workspace_copy_when_Agency_lacks_the_script()
+    {
+        Directory.CreateDirectory(Path.Combine(workspace, AgentStandard.AgencyDirName));
+        MakeScript(AgentStandard.CopyDirName);
+
+        Assert.That(Subject().Clone(Registered("Foo"), _ => { }), Is.Null);
+        Assert.That(runs.Single().Script, Is.EqualTo(Path.Combine(workspace, "mindattic-agent-standard", "clone-repo.ps1")));
+    }
+
+    [Test]
+    public void ScriptPath_prefers_Agency_when_both_have_the_script()
+    {
+        MakeScript(AgentStandard.CopyDirName);
+        MakeScript();
+
+        Assert.That(Subject().ScriptPath, Is.EqualTo(Path.Combine(workspace, "MindAttic.Agency", "clone-repo.ps1")));
     }
 
     [Test]

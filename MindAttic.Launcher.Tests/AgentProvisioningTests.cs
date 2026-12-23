@@ -5,8 +5,8 @@ namespace MindAttic.Launcher.Tests;
 
 /// <summary>
 /// Covers <see cref="AgentProvisioning"/> (M.LNCH-T113): every scenario runs against a temp
-/// "workspace" with its own fake <c>mindattic-agent-standard</c> folder and marker file — never the
-/// real <c>mindattic-agent-standard</c>/<c>~/.claude</c> etc., which may be live sessions' own config
+/// "workspace" with its own fake <c>MindAttic.Agency</c> folder and marker file — never the
+/// real <c>MindAttic.Agency</c>/<c>~/.claude</c> etc., which may be live sessions' own config
 /// (see the ticket's own safety constraint). <see cref="AgentProvisioning.EnsureProvisioned"/> takes
 /// an injected <c>runScript</c>, so these tests never actually invoke powershell.
 /// </summary>
@@ -23,7 +23,7 @@ public sealed class AgentProvisioningTests
     public void SetUp()
     {
         workspaceRoot = Path.Combine(Path.GetTempPath(), "MindAttic.Launcher.Tests", Guid.NewGuid().ToString("N"));
-        scriptsDir = Path.Combine(workspaceRoot, AgentProvisioning.ScriptsDirName);
+        scriptsDir = Path.Combine(workspaceRoot, AgentStandard.AgencyDirName);
         abilitiesDir = Path.Combine(scriptsDir, "shared", "abilities");
         hooksDir = Path.Combine(scriptsDir, "shared", "hooks");
         Directory.CreateDirectory(abilitiesDir);
@@ -126,6 +126,23 @@ public sealed class AgentProvisioningTests
         Assert.That(ran, Is.True);
     }
 
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    public void EnsureProvisioned_watches_the_workspace_copy_only_when_Agency_lacks_the_scripts(bool agencyHasScripts, bool expectRun)
+    {
+        if (agencyHasScripts) File.WriteAllText(Path.Combine(scriptsDir, "render-abilities.ps1"), "# fake");
+        var copy = Path.Combine(workspaceRoot, AgentStandard.CopyDirName);
+        var copyAbility = Path.Combine(copy, "shared", "abilities", "commit.md");
+        Touch(Path.Combine(copy, "render-abilities.ps1"), DateTime.UtcNow);
+        Touch(markerPath, DateTime.UtcNow.AddMinutes(5)); // newer than everything in Agency
+        Touch(copyAbility, DateTime.UtcNow.AddMinutes(10)); // but not than the copy's ability
+
+        var ran = false;
+        AgentProvisioning.EnsureProvisioned(workspaceRoot, markerPath, warn: _ => { }, runScript: _ => { ran = true; return (true, null); });
+
+        Assert.That(ran, Is.EqualTo(expectRun));
+    }
+
     // ---- EnsureProvisioned: a failure never throws / never blocks the caller -----------------
 
     [Test]
@@ -190,7 +207,7 @@ public sealed class AgentProvisioningTests
     public void EnsureProvisioned_is_a_silent_no_op_when_the_scripts_folder_is_missing()
     {
         var missingWorkspace = Path.Combine(Path.GetTempPath(), "MindAttic.Launcher.Tests", Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(missingWorkspace); // the workspace exists; mindattic-agent-standard under it does not
+        Directory.CreateDirectory(missingWorkspace); // the workspace exists; neither MindAttic.Agency nor its copy does
 
         try
         {
@@ -214,7 +231,7 @@ public sealed class AgentProvisioningTests
     [Test]
     public void EnsureProvisionedFireAndForget_returns_immediately_without_throwing()
     {
-        // No mindattic-agent-standard folder under this temp root, so the background task is a fast
+        // No real scripts under this temp root, so the background task is a fast
         // no-op either way; the point of this test is that the call itself never blocks or throws
         // synchronously, which is what a caller mid-launch actually depends on.
         Assert.DoesNotThrow(() => AgentProvisioning.EnsureProvisionedFireAndForget(workspaceRoot));
