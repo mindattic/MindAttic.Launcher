@@ -1,5 +1,9 @@
 #!/bin/sh
 # mindattic-commit-msg
 d="$(cd "$(git rev-parse --git-common-dir)/.." && pwd)"
-[ -f "$d/mindattic-agent-standard/shared/hooks/commit-msg" ] || d="$(dirname "$d")"
-exec sh "$d/mindattic-agent-standard/shared/hooks/commit-msg" "$@"
+p="$(dirname "$d")"
+for s in "$d/MindAttic.Agency" "$p/MindAttic.Agency" "$d/mindattic-agent-standard" "$p/mindattic-agent-standard"; do
+  [ -f "$s/shared/hooks/commit-msg" ] && exec sh "$s/shared/hooks/commit-msg" "$@"
+done
+echo "commit-msg: the shared hook isn't there; clone MindAttic.Agency into the workspace" >&2
+exit 1
