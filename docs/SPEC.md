@@ -118,7 +118,7 @@ Status is **built** (closed ticket, with evidence) or **MS-n**: the milestone in
 ### E6. Identity and credentials — M.LNCH-T207 — built
 #### F6.1 Logins and keys — M.LNCH-T208 — built
 - **S6.1.1 Provider keys pushed at launch** — M.LNCH-T209 — built
-  Acceptance: Given a Vault key, when a CLI launches, then it receives the key, except Claude with an active claude.ai login. Evidence: 355ab7c (the Orchestrator daemon starts every CLI and applies the key).
+  Acceptance: Given a Vault key, when a CLI launches, then the Orchestrator daemon, which starts every CLI, hands it that key, billing Claude as the Orchestrator's billing mode says. Evidence: 355ab7c.
 - **S6.1.2 Claude gets the key the Orchestrator bills** — M.LNCH-T95 — built. Evidence: fdd77a8.
 - **S6.1.3 Who is using the Launcher** — M.LNCH-T114 — built. Evidence: e0f1b7b, c4c497e.
 - **S6.1.4 API-key login pane setup** — M.LNCH-T86 — built. Evidence: 5743715.
