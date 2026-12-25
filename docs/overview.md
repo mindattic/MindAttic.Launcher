@@ -192,7 +192,7 @@ MindAttic.Launcher.exe bootstrap
 MindAttic.Launcher.exe bootstrap --workspace-root D:\Projects\MindAttic --skip-optional
 ```
 
-`--from <FOLDER>` picks the backup (default: the newest reachable); `--skip-optional` skips the optional dev tools. In order, it: installs its prerequisites with `winget` (`sqlcmd`, and the Azure CLI, a leftover); offers optional tools (Notepad++, Node, VS Code, Visual Studio, SSMS, Claude desktop, Antigravity); installs the agent CLIs (Claude Code, Codex, Antigravity, Kimi); restores `AppData.zip` first, because the GitHub token and roster live there; clones every `wip`-tagged repo and pulls (`--ff-only`) those present; then restores the SQLite dumps.
+`--workspace-root <PATH>` is where to clone (prompted when not passed; the default is the setup's workspace root); `--from <FOLDER>` picks the backup (default: the newest reachable); `--skip-optional` skips the optional dev tools. In order, it: installs its prerequisites with `winget` (`sqlcmd`, and the Azure CLI, a leftover); offers optional tools (Notepad++, Node, VS Code, Visual Studio, SSMS, Claude desktop, Antigravity); installs the agent CLIs (Claude Code, Codex, Antigravity, Kimi); restores `AppData.zip` first, because the GitHub token and roster live there; clones every `wip`-tagged repo and pulls (`--ff-only`) those present; then restores the SQLite dumps.
 
 ## The roster
 
