@@ -3,14 +3,14 @@ using System.Text;
 namespace MindAttic.Launcher.Services;
 
 /// <summary>
-/// Where the Orchestrator's TermHost is installed and how its command lines are built (M.LNCH-T82, M.LNCH-T85). The Launcher never
-/// starts one itself: only the Orchestrator daemon starts a CLI (M.LNCH-T266, <see cref="EngineApi"/>). The install folder, the
-/// version-folder naming and the <c>--launch</c> arguments mirror its <c>TermHostInstalls.ResolveExe</c> and <c>TermLauncher</c>.
+/// Where the Orchestrator's TermHost is installed and how a command line is quoted for it (M.LNCH-T82, M.LNCH-T85). The Launcher
+/// never starts one itself: only the Orchestrator daemon starts a CLI (M.LNCH-T266, <see cref="EngineApi"/>), and what a CLI bills
+/// is its ClaudeLaunchEnv's to set, never the Launcher's (M.LNCH-T261). The install folder and the version-folder naming mirror
+/// its <c>TermHostInstalls.ResolveExe</c>.
 /// </summary>
 public static class TermHostLauncher
 {
     public const string HostPathVariable = "MINDATTIC_TERMHOST";
-    public const string BillingVariable = "MINDATTIC_CLAUDE_BILLING";
     public const string FolderName = "TermHost";
     public const string ExeName = "MindAttic.Orchestrator.TermHost.exe";
     public const string StartedMessage = "Started in the background; it will appear in the Orchestrator dashboard.";
@@ -62,31 +62,6 @@ public static class TermHostLauncher
         if (!Version.TryParse(versionText, out var version) || version.Major < 0 || version.Minor < 0) return null;
         if (stamp.Length > 0 && (stamp.Length != 14 || !stamp.All(char.IsAsciiDigit))) return null;
         return (version, stamp);
-    }
-
-    /// <summary>The <c>--launch</c> arguments: id, folder and title, then <c>--</c> and the CLI's whole command line as one
-    /// argument (the host runs a single argument with a space in it as a whole command line). <paramref name="login"/> (the
-    /// account email) and <paramref name="repo"/> go to the host's <c>--login</c>/<c>--repo</c> (M.ORCH-T925), which register the
-    /// session for the dashboard under that person and repo; <paramref name="configDir"/> becomes the host's
-    /// <c>CLAUDE_CONFIG_DIR</c> (<c>--env</c>), which its registration reads (M.LNCH-T84). Without an email, the login is read
-    /// from the config dir's folder name, as the per-CLI logins are named by email.</summary>
-    public static IReadOnlyList<string> Arguments(string id, string? directory, string? title, IReadOnlyList<string> command,
-        string? login = null, string? repo = null, string? configDir = null)
-    {
-        var args = new List<string> { "--launch", "--id", id };
-        if (!string.IsNullOrWhiteSpace(directory)) args.AddRange(["--cwd", directory]);
-        if (!string.IsNullOrWhiteSpace(title)) args.AddRange(["--title", title]);
-        if (!string.IsNullOrWhiteSpace(login)) args.AddRange(["--login", login]);
-        else if (!string.IsNullOrWhiteSpace(configDir) && AccountScope.Normalize(Path.GetFileName(configDir.TrimEnd(['\\', '/']))) is { } folderLogin)
-            args.AddRange(["--login", folderLogin]);
-        if (!string.IsNullOrWhiteSpace(repo)) args.AddRange(["--repo", repo]);
-        if (!string.IsNullOrWhiteSpace(configDir)) args.AddRange(["--env", "CLAUDE_CONFIG_DIR=" + configDir]);
-        // The API key's own login (M.LNCH-T86), as the Orchestrator's PaneRequest.ApiKeySetup: mark the billing, and remove the
-        // tokens that would bill a seat or a gateway instead (KEY= removes a variable), so the Vault key is what bills.
-        if (ClaudeBillingMode.OfLogin(configDir) == ClaudeBillingMode.Api)
-            args.AddRange(["--env", BillingVariable + "=api", "--env", "CLAUDE_CODE_OAUTH_TOKEN=", "--env", "ANTHROPIC_AUTH_TOKEN="]);
-        args.AddRange(["--", CommandLine(command)]);
-        return args;
     }
 
     /// <summary>Windows command line for <paramref name="command"/>, each argument quoted by the CreateProcess rules.</summary>

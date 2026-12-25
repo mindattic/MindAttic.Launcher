@@ -3,14 +3,14 @@ namespace MindAttic.Launcher.Services;
 /// <summary>
 /// <c>host --resume &lt;session&gt;</c> (M.LNCH-T64): a Claude tab that starts by resuming a given conversation
 /// (<c>claude --resume &lt;id&gt;</c>) instead of a fresh one, so a pane MindAttic.Orchestrator reopens after a
-/// dashboard restart runs through the host again and keeps its input pipe, control pipe, restart-resume and
-/// account moves. A conversation lives under the login that wrote it (<c>&lt;configDir&gt;/projects/&lt;cwd&gt;/&lt;id&gt;.jsonl</c>),
+/// dashboard restart is started by the daemon again, whose TermRelaunch owns its restart-resume and account
+/// moves (M.LNCH-T261). A conversation lives under the login that wrote it (<c>&lt;configDir&gt;/projects/&lt;cwd&gt;/&lt;id&gt;.jsonl</c>),
 /// so when the caller names no login the host resumes it under the one whose folder holds it.
 /// </summary>
 public static class ClaudeResume
 {
     /// <summary>The error for <c>--resume</c> on <paramref name="providerKey"/>, or null when it's allowed (Claude only:
-    /// the other CLIs resume with their own syntax, and only Claude tabs have the control pipe this exists to keep).</summary>
+    /// the other CLIs resume with their own syntax).</summary>
     public static string? Validate(string providerKey, string? session)
     {
         if (session is null) return null;
