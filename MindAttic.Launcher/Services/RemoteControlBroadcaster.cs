@@ -11,6 +11,9 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public sealed class RemoteControlBroadcaster
 {
+    /// <summary>A host tab's pipe is <c>mindattic-host-{provider}-{pid}</c>.</summary>
+    public const string PipeNamePrefix = "mindattic-host-";
+
     private readonly Func<IEnumerable<string>> pipeEnumerator;
 
     public RemoteControlBroadcaster() : this(EnumerateLocalPipes) { }
@@ -29,7 +32,7 @@ public sealed class RemoteControlBroadcaster
 
     public async Task<Result> BroadcastAsync(string providerKey, string payload, CancellationToken ct = default)
     {
-        var prefix = $"{HostInputPipeServer.PipeNamePrefix}{providerKey.ToLowerInvariant()}-";
+        var prefix = $"{PipeNamePrefix}{providerKey.ToLowerInvariant()}-";
         var targets = pipeEnumerator()
             .Select(ExtractPipeName)
             .Where(n => n.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))

@@ -70,7 +70,7 @@ call stateless/injectable services; the services own all external-process and fi
    Menus/* ------> Services/* ------> external tools
    (Spectre UI)    (logic+IO)         wt | git | robocopy | sqlcmd | provider exe
         |                 |
-   Ui/* (Menu,        TitlePinner / HostInputPipeServer
+   Ui/* (Menu,        TitlePinner
    Screen, Theme)     (per-tab background loops)
         |
    Models/* (Project, AgentProvider, AppSettings)  <--> SettingsStore <--> MindAttic.Vault
@@ -135,12 +135,8 @@ call stateless/injectable services; the services own all external-process and fi
   workspace root and pulls (`--ff-only`) every one that is, reusing `TopicRepoSync`/`GitHubTopicRepos` (the same GitHub-topic discovery the
   roster already uses) instead of a hand-maintained repo list.
 - **ProviderModel** — read/rewrite the `--model`/`-m` token inside a provider's `RunCommand`.
-- **ProviderCredentials** / **KimiConfigSync** / **LlmCredentials** / **ClaudeAuthStatus** — push each
-  provider's Vault-held API key (edited via `Menus/SettingsMenu.cs`, stored in the shared
-  `LlmCredentialStore` at `%APPDATA%\MindAttic\LLM\providers.json`) to where its CLI reads it (env var
-  for Claude/Codex/Gemini; idempotent `config.toml` splice for Kimi) right before launch — except
-  Claude, where an active claude.ai login (`~/.claude/.credentials.json`) always wins and the push is
-  skipped entirely.
+- **LlmCredentials** — the shared `LlmCredentialStore` keyring (`%APPDATA%\MindAttic\LLM\providers.json`). The
+  Orchestrator daemon hands each CLI its key when it starts it; the Launcher pushes none (M.LNCH-T269).
 - **ExecutableResolver** — resolve npm `.cmd`/`.ps1` CLI shims that `Process.Start` can't find.
 - **ProjectCompanionService** — ensure a project's companion service (e.g. Prose.Hub) is running
   before an agent session starts.
@@ -149,10 +145,9 @@ call stateless/injectable services; the services own all external-process and fi
   its `orchestrator.db` `state` table (read-only, short busy timeout), or `~/.claude/rl-status.json`, whichever
   is newer (M.LNCH-T44).
 - **TitlePinner** — per-tab watchdog that pins a busy/idle tab title.
-- **HostInputPipeServer** / **RemoteControlBroadcaster** — per-tab named-pipe input + broadcast.
+- **RemoteControlBroadcaster** — fan-out to host panes' named pipes (only panes from before M.LNCH-T267 have one).
 - **BuildFreshness** / **ExePath** — detect a stale running binary; resolve self/release exe paths.
-- Interop: **CommandLineParser** (argv split honoring quotes), **ConsoleBuffer**,
-  **ConsoleInputInjector**.
+- Interop: **CommandLineParser** (argv split honoring quotes), **ConsoleBuffer**.
 
 ## 5. The Laws {#M.LNCH-§5}
 This project **inherits** the org-wide laws in
@@ -214,9 +209,7 @@ Evidence (2026-10-14, `net10.0-windows`):
   (`ProjectDiscoveryTests`); tab-title rules (`ProjectTests`); title-pinner busy detection (`TitlePinnerTests`); remote-control
   broadcast (`RemoteControlBroadcasterTests`); build freshness (`BuildFreshnessTests`); color
   palette (`ColorPaletteTests`); WT launcher (`WindowsTerminalLauncherTests`); roster
-  (`ProjectRosterTests`); model-flag rewriting (`ProviderModelTests`); provider credential push incl.
-  the claude.ai-login precedence (`ProviderCredentialsTests`, `KimiConfigSyncTests`,
-  `ClaudeAuthStatusTests`); CLI shim resolution
+  (`ProjectRosterTests`); model-flag rewriting (`ProviderModelTests`); CLI shim resolution
   (`ExecutableResolverTests`); companion-service startup (`ProjectCompanionServiceTests`).
 - See [USER_STORIES.md](USER_STORIES.md) for the per-capability status + verifying test names.
 

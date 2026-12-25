@@ -83,8 +83,8 @@ You should see the menu above. On first run the launcher offers every git repo d
    Menus/* ------> Services/* ------> external tools
    (Spectre UI)    (logic + IO)       wt, git, robocopy, sqlcmd, sqlite3, provider exe
         |                 |
-   Ui/* (Menu,        TitlePinner / HostInputPipeServer
-   Screen, Theme)     (per-tab background loops)
+   Ui/* (Menu,        TitlePinner
+   Screen, Theme)     (per-tab background loop)
         |
    Models/* (Project, AgentProvider, AppSettings)  <--> SettingsStore <--> MindAttic.Vault
 ```
@@ -236,11 +236,7 @@ The header also shows the staleness notice when the build is behind; it is not a
 
 `SettingsMenu` edits the model and API key each agent CLI runs with, the GitHub token, and the Windows Terminal settings path. For each configured provider it shows `<Name> model` and the model parsed out of its `RunCommand` (or "(CLI default)"). Selecting one opens a picker over `AgentProviderRegistry.KnownModels[key]` (currently populated only for Claude: Fable 5, Opus 4.8, 4.7 and 4.6, Sonnet 5, Sonnet 4.6, Haiku 4.5) plus "Enter model id…" (free text) and "Use CLI default" (clears the flag). `ProviderModel.Set` rewrites the `--model`/`-m` token in place inside `RunCommand` (or appends or removes it), and `AgentProviderRegistry.SetModel` persists the change, materializing the code-level defaults into settings on first edit so there is a row to change. There is no "Default Agent" row and no per-project provider override; the provider is a per-launch choice ([M.LNCH-§2](BIBLE.md#M.LNCH-§2)).
 
-Each provider also gets an `<Name> API key` row (`configured` / `(not set)`). Selecting one is a blank-to-leave-unchanged prompt, same shape as the GitHub token row, that writes through `LlmCredentials` to Vault's shared `LlmCredentialStore` at `%APPDATA%\MindAttic\LLM\providers.json` — the keyring every other MindAttic app checks before its own login/config, so a key set here becomes that app's fallback too. `ProviderCredentials.Apply` pushes a configured key to wherever the CLI expects it right before a hosted tab launches: `ANTHROPIC_API_KEY` for Claude, `OPENAI_API_KEY` for Codex, `GEMINI_API_KEY` for Gemini (env vars), and Kimi's own `config.toml` (`KimiConfigSync`). A missing/blank entry is a no-op — the CLI falls back to however it's already configured.
-
-Claude is the one exception: the `claude` CLI itself warns that having both a claude.ai session and `ANTHROPIC_API_KEY` set makes auth unpredictable, and claude.ai wins anyway — so `ClaudeAuthStatus` checks `~/.claude/.credentials.json` for a live `claudeAiOauth` session and `Apply` skips pushing the env var entirely when one is found. The Settings row reflects this ("ignored while logged into claude.ai" / "using your claude.ai login") rather than silently doing nothing.
-
-Once MindAttic.Orchestrator's billing switch has set a mode (`~/.claude/session-context/billing.json`, read by `ClaudeBillingMode`), Claude follows it instead: `team` never pushes the key and strips an inherited `ANTHROPIC_API_KEY`, and `api` pushes the Vault key even while a claude.ai login is signed in (the switch has approved the key in Claude Code). With no mode set, the login rule above still applies.
+Each provider also gets an `<Name> API key` row (`configured` / `(not set)`). Selecting one is a blank-to-leave-unchanged prompt, same shape as the GitHub token row, that writes through `LlmCredentials` to Vault's shared `LlmCredentialStore` at `%APPDATA%\MindAttic\LLM\providers.json` — the keyring every other MindAttic app checks before its own login/config, so a key set here becomes that app's fallback too. The Orchestrator daemon hands each CLI its key when it starts it; the Launcher pushes none itself (M.LNCH-T269).
 
 The "Windows Terminal settings path" row shows any path spliced in already, or "(not set)" with a warning that tab colors won't be written. Selecting it offers every location `WindowsTerminalSchemes.CandidateSettingsPaths` finds on disk (packaged Store install, then the unpackaged install) as one-click picks, plus "Enter path manually…" and "Clear".
 
@@ -284,25 +280,20 @@ On first run, if that Vault file does not yet exist, `SettingsStore` looks for a
 
 ### Credential injection
 
-`Services/ProviderCredentials.cs` runs right before `HostAgentCommand` execs the provider. It resolves a per-provider API key from the shared MindAttic LLM credential keyring (`MindAttic.Vault.Credentials.LlmCredentialStore`, per HOUSE-LAW-3) and pushes it wherever that CLI expects to find it:
-
-- Gemini (`agy`, the Google Antigravity CLI) normally authenticates via its own browser sign-in, but `ProviderCredentials` still sets `GEMINI_API_KEY` on the child process's environment when the keyring has an entry for it; otherwise it is a no-op.
-- Kimi only reads its own `~/.kimi-code/config.toml`, so `Services/KimiConfigSync.cs` performs a targeted text splice: it locates `[providers."managed:kimi-code"]` and rewrites just its `api_key = "…"` line, leaving every other table, model and comment untouched (idempotent: a no-op if the value already matches). It refuses to write when that provider already has an `.oauth` sub-table, since Kimi rejects a provider with both `api_key` and `oauth` set.
-- Any other provider, or a missing or blank keyring entry, is a no-op: the CLI falls back to however it is already configured. This is never a hard failure.
+The Launcher injects no credentials. Every CLI is started by the Orchestrator daemon (M.LNCH-T267), which applies the provider's key and Claude's billing mode itself. The Launcher's own copy of that code was removed in M.LNCH-T269.
 
 ### Host tabs
 
 Every agent session is a Windows Terminal tab running `MindAttic.Launcher.exe host --name <Project> --provider <Key> --title "<Title> [<Key>]"` (or `--path <dir>` for a General tab), built by `WindowsTerminalLauncher.BuildAgentTab` / `BuildAgentTabAtPath` and opened with `--tabColor`/`--colorScheme` from the project. Inside that process, two background loops run for the tab's lifetime:
 
 - `TitlePinner` polls the console's bottom rows every 250 ms (`ConsoleBuffer.ReadBottomRows`) for a busy signature ("esc to interrupt", "ctrl+c to cancel", or Claude Code's "N shell(s)" background-job footer) and reasserts the tab title with a busy (`▶`) or idle (`⏸`) glyph whenever the CLI's own title write has clobbered it. Windows Terminal exposes no API for another process to set a tab's title, so the watchdog has to live inside the hosted process. This requires the tab be opened without `--suppressApplicationTitle` (`BuildAgentTab` sets `SuppressApplicationTitle = false`).
-- `HostInputPipeServer` listens on a per-tab named pipe (`mindattic-host-{provider}-{pid}`, single-instance) and injects any text it receives into the console's input buffer via `ConsoleInputInjector`, the delivery mechanism for [Remote control](#remote-control).
 - `HostControlPipeServer` (Claude tabs) listens on `mindattic-control-{provider}-{pid}`, outside the tab prefix, for MindAttic.Orchestrator's requests; nothing it receives is typed into the CLI. A `restart-resume` request (its billing switch) is held until the CLI it names is at its next idle point (`ClaudeRestartGate`: the session's `.state.json` says `idle` and no subagent of it runs) and the billing mode is still the one asked for; then the host ends that `claude` and starts `claude --resume <session>` in the same tab, with the new mode's environment. An emergency failover (`"reason":"failover"`, M.LNCH-T67) carries the `billing` for that one CLI (`api`: `ANTHROPIC_API_KEY` set to the Vault's `Claude` key; `team`: removed): it is never dropped for differing from `billing.json`'s mode, runs under its `configDir`, and the host keeps that billing for the CLI's later restarts until another request with a `billing` says otherwise; with `"now":true` (its turn already ended at a limit error) the host restarts it at once instead of waiting for the idle point. The contract is the Orchestrator's `docs/ORCHESTRATION.md`, sections Billing and "Emergency failover to the API key".
 
 ## Remote control
 
 Driving an agent tab from a phone or tablet is handled by Claude Code's own built-in `/remote-control`, typed inside the tab like any other slash command. The previous MindAttic.Mobile SignalR bridge has been removed from the workspace.
 
-Separately, `Services/RemoteControlBroadcaster.cs` implements a pipe-based fan-out: given a provider key and a payload, it enumerates `\\.\pipe\` for every live `mindattic-host-{provider}-*` pipe (one per open host tab for that provider) and writes the payload to each in parallel, so a single call could type `/remote-control` (or anything else) into every open Claude tab at once. The class is implemented and unit-tested (`RemoteControlBroadcasterTests`: pipe-prefix filtering, zero-match reporting) but is not currently wired into a menu item or CLI sub-command. Treat it as a tested building block awaiting a front door.
+Separately, `Services/RemoteControlBroadcaster.cs` implements a pipe-based fan-out: given a provider key and a payload, it enumerates `\\.\pipe\` for every live `mindattic-host-{provider}-*` pipe (only a host pane from before M.LNCH-T267 has one; the Launcher no longer serves any, M.LNCH-T269) and writes the payload to each in parallel, so a single call could type `/remote-control` (or anything else) into every open Claude tab at once. The class is implemented and unit-tested (`RemoteControlBroadcasterTests`: pipe-prefix filtering, zero-match reporting) but is not currently wired into a menu item or CLI sub-command. Treat it as a tested building block awaiting a front door.
 
 ## Backup
 
@@ -393,7 +384,6 @@ Test coverage (`MindAttic.Launcher.Tests/`, NUnit 4) spans:
 
 - settings and Vault round-trip, legacy-seed migration and unknown-key preservation
 - agent-provider list resolution, default ordering and `--model` token rewriting
-- `ProviderCredentials` / `KimiConfigSync` credential injection (environment variable and config.toml splice, oauth guard, idempotency)
 - `CommandLineToArgvW`-style argv quoting
 - `git --porcelain` parsing (renames, both-modified, untracked, quoted paths) and auto commit-message composition and truncation
 - the dated backup-folder allocator and exclude lists, and SQL backup path, SQL and argument composition
@@ -425,7 +415,7 @@ MindAttic.Launcher/                  the exe project
                                      sqlcmd, sqlite3, winget, schtasks, Vault, ...)
   Models/                            persisted nouns (Project, AgentProvider, AppSettings)
   Ui/                                Menu/Screen/Theme: the keyboard-driven prompt widget + chrome
-  Interop/                           CommandLineParser, ConsoleBuffer, ConsoleInputInjector (Win32-adjacent helpers)
+  Interop/                           CommandLineParser, ConsoleBuffer (Win32-adjacent helpers)
   M.ico                              exe icon
 MindAttic.Launcher.Tests/            NUnit 4 test project (roughly one *Tests.cs per service/model)
 docs/

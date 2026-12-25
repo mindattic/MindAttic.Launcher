@@ -4,28 +4,14 @@ using System.Text;
 namespace MindAttic.Launcher.Services;
 
 /// <summary>
-/// Marks a Claude login as "has a CLI right now" (M.LNCH-T53), using the same named-pipe idiom
-/// <see cref="HostInputPipeServer"/> uses to claim a tab-scoped name:
-/// a single-instance pipe (<c>maxNumberOfServerInstances: 1</c>) that simply fails to be created when another
-/// one for the same login already exists. Nothing is ever sent on it — its mere existence is the marker, so
-/// there's no connection to wait for and no payload to parse. A host creates one for the login it starts on
-/// (<see cref="MindAttic.Launcher.Commands.HostAgentCommand"/>) and disposes it on exit; the account picker
-/// (<see cref="ClaudeAccountCatalog"/>) calls <see cref="IsBusy"/> to ask whether a login already has one, so
-/// the user doesn't accidentally pick a login another tab is already running under.
+/// Reads whether a Claude login "has a CLI right now" (M.LNCH-T53): a Launcher host pane from before M.LNCH-T267 holds
+/// a single-instance named pipe for its login, whose mere existence is the marker. Nothing claims one any more
+/// (M.LNCH-T269); the account picker (<see cref="ClaudeAccountCatalog"/>) still calls <see cref="IsBusy"/> so a login
+/// such a pane runs under shows as busy.
 /// </summary>
-public sealed class ClaudeLoginMarker : IDisposable
+public static class ClaudeLoginMarker
 {
     public const string PipeNamePrefix = "mindattic-login-";
-
-    private readonly NamedPipeServerStream? server;
-
-    /// <summary>Claims <paramref name="configDir"/>'s marker for the lifetime of this instance. Failing to
-    /// claim it (another tab already holds it) is never fatal — the marker is purely advisory.</summary>
-    public ClaudeLoginMarker(string configDir)
-    {
-        try { server = new NamedPipeServerStream(PipeName(configDir), PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous); }
-        catch (IOException) { server = null; }
-    }
 
     public static string PipeName(string configDir) => PipeNamePrefix + Slug(configDir);
 
@@ -53,6 +39,4 @@ public sealed class ClaudeLoginMarker : IDisposable
         foreach (var c in key) sb.Append(char.IsLetterOrDigit(c) ? c : '-');
         return sb.ToString();
     }
-
-    public void Dispose() => server?.Dispose();
 }

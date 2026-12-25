@@ -8,7 +8,7 @@ namespace MindAttic.Launcher.Services;
 /// <c>%APPDATA%\MindAttic\LLM\providers.json</c> — the same keyring every
 /// other MindAttic app checks before its own login/config, so a key set here
 /// becomes the fallback everywhere, not just for this app's own hosted tabs
-/// (see <see cref="ProviderCredentials"/> for how a hosted tab applies it).
+/// (the Orchestrator daemon hands each CLI its key when it starts it).
 /// </summary>
 public static class LlmCredentials
 {

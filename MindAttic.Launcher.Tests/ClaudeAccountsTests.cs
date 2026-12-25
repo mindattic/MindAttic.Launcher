@@ -1,3 +1,4 @@
+using System.IO.Pipes;
 using MindAttic.Launcher.Services;
 using NUnit.Framework;
 
@@ -161,13 +162,17 @@ public sealed class ClaudeAccountsTests
 
     // ---- ClaudeLoginMarker ------------------------------------------------------
 
+    /// <summary>The pipe a host pane from before M.LNCH-T267 holds for its login.</summary>
+    private static NamedPipeServerStream OldMarker(string configDir) =>
+        new(ClaudeLoginMarker.PipeName(configDir), PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+
     [Test]
     public void A_login_marker_makes_IsBusy_true_until_disposed()
     {
         var configDir = Path.Combine(accountsRoot, "marker@mindattic.com");
 
         Assert.That(ClaudeLoginMarker.IsBusy(configDir), Is.False);
-        using (new ClaudeLoginMarker(configDir))
+        using (OldMarker(configDir))
         {
             Assert.That(ClaudeLoginMarker.IsBusy(configDir), Is.True);
         }
@@ -180,7 +185,7 @@ public sealed class ClaudeAccountsTests
         var a = Path.Combine(accountsRoot, "a@mindattic.com");
         var b = Path.Combine(accountsRoot, "b@mindattic.com");
 
-        using var markerA = new ClaudeLoginMarker(a);
+        using var markerA = OldMarker(a);
         Assert.That(ClaudeLoginMarker.IsBusy(a), Is.True);
         Assert.That(ClaudeLoginMarker.IsBusy(b), Is.False);
     }
@@ -188,7 +193,7 @@ public sealed class ClaudeAccountsTests
     [Test]
     public void The_global_logins_marker_is_keyed_separately_from_any_email()
     {
-        using var marker = new ClaudeLoginMarker("");
+        using var marker = OldMarker("");
 
         Assert.That(ClaudeLoginMarker.IsBusy(""), Is.True);
         Assert.That(ClaudeLoginMarker.IsBusy(Path.Combine(accountsRoot, "global")), Is.False);

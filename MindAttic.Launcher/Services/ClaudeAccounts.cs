@@ -5,7 +5,7 @@ namespace MindAttic.Launcher.Services;
 /// <summary>
 /// One Claude login a tab could run under (M.LNCH-T53): the global <c>~/.claude</c> login, or a per-CLI login
 /// under <c>~/.claude-accounts/&lt;email&gt;</c>. <see cref="ConfigDir"/> is exactly what
-/// <see cref="ClaudeLogin.Apply"/> expects ("" for the global login). <see cref="HasUsageData"/>,
+/// <c>--config-dir</c> takes ("" for the global login). <see cref="HasUsageData"/>,
 /// <see cref="FiveHourLeftPercent"/> and <see cref="WeekLeftPercent"/> are best-effort: any of them can be
 /// unknown when the Orchestrator isn't installed or hasn't read this account's meter yet.
 /// </summary>

@@ -28,7 +28,7 @@ public static class ClaudeResume
 
     /// <summary>
     /// The login whose folder holds <paramref name="session"/>'s transcript: the first of <paramref name="candidates"/>
-    /// (config dirs as <see cref="ClaudeLogin.Apply"/> takes them, "" = the global login) with a
+    /// (config dirs, "" = the global login) with a
     /// <c>projects/*/&lt;session&gt;.jsonl</c>. Null when none does, or a folder can't be read.
     /// </summary>
     public static string? FindConfigDir(string session, IEnumerable<string> candidates, string? globalConfigDir = null)

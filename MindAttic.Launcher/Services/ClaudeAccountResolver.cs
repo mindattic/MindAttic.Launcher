@@ -8,7 +8,7 @@ namespace MindAttic.Launcher.Services;
 /// </summary>
 public static class ClaudeAccountResolver
 {
-    /// <param name="ConfigDir">What to pass to <see cref="ClaudeLogin.Apply"/> ("" for the global login).</param>
+    /// <param name="ConfigDir">What to pass as <c>--config-dir</c> ("" for the global login).</param>
     /// <param name="ShowInTitle">Whether the tab title should be account-stamped: true whenever a choice
     /// existed (an explicit --account, or more than one signed-in login), so a tab is never left ambiguous
     /// about which login it's running under once there's more than one to confuse it with.</param>

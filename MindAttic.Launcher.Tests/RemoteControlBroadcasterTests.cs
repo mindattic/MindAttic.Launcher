@@ -1,3 +1,5 @@
+using System.IO.Pipes;
+using System.Text;
 using MindAttic.Launcher.Services;
 using NUnit.Framework;
 
@@ -50,26 +52,31 @@ public sealed class RemoteControlBroadcasterTests
         Assert.That(result.Failed, Is.Empty);
     }
 
+    /// <summary>Listens like a host pane: one connection, its text read to the end.</summary>
     private sealed class RecordingPipeServer : IDisposable
     {
-        private readonly HostInputPipeServer server;
-        private readonly TaskCompletionSource<string> received = new();
+        private readonly NamedPipeServerStream server;
+        private readonly Task<string> received;
 
-        public bool WasContacted { get; private set; }
+        public bool WasContacted => server.IsConnected || received.IsCompletedSuccessfully;
 
         public RecordingPipeServer(string pipeName)
         {
-            server = new HostInputPipeServer(pipeName, text =>
-            {
-                WasContacted = true;
-                received.TrySetResult(text);
-            });
+            server = new NamedPipeServerStream(pipeName, PipeDirection.In, 1, PipeTransmissionMode.Byte, PipeOptions.Asynchronous);
+            received = Read();
+        }
+
+        private async Task<string> Read()
+        {
+            await server.WaitForConnectionAsync();
+            using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+            return await reader.ReadToEndAsync();
         }
 
         public async Task<string> Received()
         {
-            var winner = await Task.WhenAny(received.Task, Task.Delay(3000));
-            return winner == received.Task ? received.Task.Result : "<timeout>";
+            var winner = await Task.WhenAny(received, Task.Delay(3000));
+            return winner == received ? await received : "<timeout>";
         }
 
         public void Dispose() => server.Dispose();
