@@ -233,7 +233,8 @@ public sealed class MainMenuCommand : AsyncCommand<MainMenuCommand.Settings>
     /// </summary>
     private static void OpenOrchestrator()
     {
-        // M.ORCH-T844 renamed the dashboard to MindAttic.Orchestrator.Desktop.exe; the old name is only a legacy fallback.
+        // Both are old names of the WPF dashboard. Today's dashboard is MindAttic.SideBar.Electron.exe, in MindAttic.SideBar\Electron,
+        // and MindAttic.Orchestrator.exe is a copy of the headless daemon.
         var dirs = new[]
         {
             SetupConfig.Current.ReleaseAppFolder("MindAttic.Orchestrator"),
