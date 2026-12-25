@@ -132,66 +132,6 @@ public class LampSettingsTests
     }
 
     [Test]
-    public void Setting_BackupUploadEnabled_ImportsAndRoundTrips()
-    {
-        WriteToday("""{ "backupUploadEnabled": false }""");
-        var store = Store();
-        Assert.That(store.Load().BackupUploadEnabled, Is.False);
-        store.Update(s => s.BackupUploadEnabled = true);
-        Assert.That(store.Load().BackupUploadEnabled, Is.True);
-    }
-
-    [Test]
-    public void Setting_BackupUploadStorageAccount_ImportsAndRoundTrips()
-    {
-        WriteToday("""{ "backupUploadStorageAccount": "acct1" }""");
-        var store = Store();
-        Assert.That(store.Load().BackupUploadStorageAccount, Is.EqualTo("acct1"));
-        store.Update(s => s.BackupUploadStorageAccount = "acct2");
-        Assert.That(store.Load().BackupUploadStorageAccount, Is.EqualTo("acct2"));
-    }
-
-    [Test]
-    public void Setting_BackupUploadContainer_ImportsAndRoundTrips()
-    {
-        WriteToday("""{ "backupUploadContainer": "box1" }""");
-        var store = Store();
-        Assert.That(store.Load().BackupUploadContainer, Is.EqualTo("box1"));
-        store.Update(s => s.BackupUploadContainer = "box2");
-        Assert.That(store.Load().BackupUploadContainer, Is.EqualTo("box2"));
-    }
-
-    [Test]
-    public void Setting_BackupUploadKeepNights_ImportsAndRoundTrips()
-    {
-        WriteToday("""{ "backupUploadKeepNights": 9 }""");
-        var store = Store();
-        Assert.That(store.Load().BackupUploadKeepNights, Is.EqualTo(9));
-        store.Update(s => s.BackupUploadKeepNights = 3);
-        Assert.That(store.Load().BackupUploadKeepNights, Is.EqualTo(3));
-    }
-
-    [Test]
-    public void Setting_BackupUploadTimeoutHours_ImportsAndRoundTrips()
-    {
-        WriteToday("""{ "backupUploadTimeoutHours": 2.5 }""");
-        var store = Store();
-        Assert.That(store.Load().BackupUploadTimeoutHours, Is.EqualTo(2.5));
-        store.Update(s => s.BackupUploadTimeoutHours = 1.5);
-        Assert.That(store.Load().BackupUploadTimeoutHours, Is.EqualTo(1.5));
-    }
-
-    [Test]
-    public void Setting_BackupUploadProgressMinutes_ImportsAndRoundTrips()
-    {
-        WriteToday("""{ "backupUploadProgressMinutes": 7 }""");
-        var store = Store();
-        Assert.That(store.Load().BackupUploadProgressMinutes, Is.EqualTo(7));
-        store.Update(s => s.BackupUploadProgressMinutes = 11);
-        Assert.That(store.Load().BackupUploadProgressMinutes, Is.EqualTo(11));
-    }
-
-    [Test]
     public void EverySettingHasItsOwnTest()
     {
         var tested = GetType().GetMethods().Select(m => m.Name).Where(n => n.StartsWith("Setting_")).ToList();
@@ -204,7 +144,7 @@ public class LampSettingsTests
     {
         var m = SettingsManifestBuilder.Build<AppSettings>();
         Assert.That(m.Fields.Select(f => f.Property), Is.EquivalentTo(new[] { "windowsTerminalSettingsPath", "agentProviders", "projects", "discoveryIgnore", "cloneRepoTimeoutMinutes",
-            "backupAzureSqlWakeTimeoutSeconds", "backupUploadEnabled", "backupUploadStorageAccount", "backupUploadContainer", "backupUploadKeepNights", "backupUploadTimeoutHours", "backupUploadProgressMinutes" }));
+            "backupAzureSqlWakeTimeoutSeconds" }));
         var projects = m.Fields.Single(f => f.Property == "projects");
         Assert.That(projects.Kind, Is.EqualTo(SettingKind.Collection));
         Assert.That(projects.Fields!.Select(f => f.Property), Does.Contain("tabAlias").And.Contain("colorScheme").And.Not.Contain("extra"));

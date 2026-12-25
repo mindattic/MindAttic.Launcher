@@ -51,10 +51,13 @@ public sealed class AppSettings
     /// <summary>
     /// The local SQL Server settings this replaced (M.LNCH-T137): the instance list, "skip unreachable
     /// instances" and the sqlcmd login timeout. Local SQL Server is retired; <see cref="Services.SettingsStore"/>
-    /// drops these keys from settings.json on load.
+    /// drops these keys from settings.json on load, along with the backupUpload* keys of the removed Azure blob
+    /// upload (M.LNCH-T163).
     /// </summary>
     internal static readonly string[] RetiredKeys =
-        ["backupSqlInstances", "backupSqlSkipUnreachableInstances", "backupSqlLoginTimeoutSeconds"];
+        ["backupSqlInstances", "backupSqlSkipUnreachableInstances", "backupSqlLoginTimeoutSeconds",
+         "backupUploadEnabled", "backupUploadStorageAccount", "backupUploadContainer", "backupUploadKeepNights",
+         "backupUploadTimeoutHours", "backupUploadProgressMinutes"];
 
     /// <summary>
     /// How long the backup waits for a paused serverless Azure SQL database to wake (through kickstart.ps1)
@@ -63,27 +66,6 @@ public sealed class AppSettings
     [Setting("Azure SQL wake timeout (seconds)", Group = "Backup", Order = 1,
         Help = "Each project's Azure SQL database (its Databases list) is exported to Databases\\<server>\\<db>.sql, schema and data. A paused serverless database is woken first; this is how long the wake may take.")]
     public int BackupAzureSqlWakeTimeoutSeconds { get; set; } = Services.AzureSqlExportService.DefaultWakeTimeoutSeconds;
-
-    [Setting("Upload databases to Azure", Group = "Backup", Order = 3,
-        Help = "After the local backup, upload that night's Databases folder to the blob container with the signed-in Azure CLI (az, no keys).")]
-    public bool BackupUploadEnabled { get; set; } = true;
-
-    [Setting("Azure storage account", Group = "Backup", Order = 4, Help = "Storage account that holds the off-machine database backups.")]
-    public string BackupUploadStorageAccount { get; set; } = Services.AzureBlobBackupService.DefaultStorageAccount;
-
-    [Setting("Azure blob container", Group = "Backup", Order = 5, Help = "Container in that account; each night is a <yyyy-MM-dd>/ prefix in it.")]
-    public string BackupUploadContainer { get; set; } = Services.AzureBlobBackupService.DefaultContainer;
-
-    [Setting("Nights kept in Azure", Group = "Backup", Order = 6,
-        Help = "After a complete upload, older dated prefixes in the container are deleted so this many nights remain. Separate from the local --keep. 0 or less: never delete.")]
-    public int BackupUploadKeepNights { get; set; } = Services.AzureBlobBackupService.DefaultKeepNights;
-
-    [Setting("Upload time limit (hours)", Group = "Backup", Order = 7,
-        Help = "An upload still running after this long is stopped and reported as failed, so it can't block the next night's backup. 0: no limit.")]
-    public double BackupUploadTimeoutHours { get; set; } = Services.AzureBlobBackupService.DefaultTimeoutHours;
-
-    [Setting("Upload progress interval (minutes)", Group = "Backup", Order = 8, Help = "How often a running upload writes a progress line to the log.")]
-    public double BackupUploadProgressMinutes { get; set; } = Services.AzureBlobBackupService.DefaultProgressMinutes;
 
     /// <summary>
     /// Captures top-level settings keys this app doesn't model (e.g. the "mobile"

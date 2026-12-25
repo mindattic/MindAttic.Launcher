@@ -24,7 +24,7 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         public int? Keep { get; init; }
     }
 
-    /// <summary>The services <see cref="Run"/> drives, as delegates so tests never reach robocopy/Azure/sqlite3/az.</summary>
+    /// <summary>The services <see cref="Run"/> drives, as delegates so tests never reach robocopy/Azure SQL/sqlite3.</summary>
     public sealed record Deps(
         string BackupBase,
         Func<string> ResolveTargetFolder,
@@ -34,8 +34,7 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         Func<IReadOnlyList<string>, string, AppSettings, IReadOnlyList<AzureSqlExportResult>> ExportAzureSql,
         Func<IReadOnlyList<SqliteBackupTarget>, string, IReadOnlyList<SqliteBackupResult>> BackupSqlite,
         Func<string, IReadOnlyList<string>> ListFolders,
-        Action<string> DeleteFolder,
-        Func<string, string, AppSettings, AzureUploadResult> UploadDatabases);
+        Action<string> DeleteFolder);
 
     public static Deps Live()
     {
@@ -43,7 +42,6 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         var backup = new BackupService();
         var appData = new AppDataBackupService();
         var sqlite = new SqliteBackupService();
-        var azure = new AzureBlobBackupService();
         return new Deps(
             backup.BackupBase,
             backup.ResolveTargetFolder,
@@ -54,13 +52,12 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
                 .Export(names, t, progress: Note, onDone: ReportDatabase),
             (targets, t) => sqlite.Backup(targets, t),
             baseFolder => Directory.Exists(baseFolder) ? Directory.GetDirectories(baseFolder) : [],
-            folder => Directory.Delete(folder, recursive: true),
-            (databasesFolder, prefix, s) => azure.UploadAndPrune(databasesFolder, prefix, AzureUploadOptions.From(s), Note));
+            folder => Directory.Delete(folder, recursive: true));
     }
 
     public override int Execute(CommandContext context, Settings settings)
     {
-        // A run is hours long (file copy, then a multi-GB upload) and starts at midnight with nobody at
+        // A run is hours long (mostly the file copy) and starts at midnight with nobody at
         // the keyboard: without this the PC idles into sleep partway through (M.LNCH-T128).
         var previous = SetThreadExecutionState(EsContinuous | EsSystemRequired);
         try
@@ -82,9 +79,9 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
     /// <summary>
     /// Order matters (M.LNCH-T128). The workspace file copy takes hours, and a restart, crash or power
     /// loss during it used to end the run before a single database was backed up. So the Azure SQL exports go
-    /// first (minutes), then the small steps, then the long file copy, then the local prune, and last
-    /// the upload to Azure, which can take hours on a home connection and must never hold up or undo
-    /// anything local. Every step is isolated: one throwing or failing never skips the ones after it.
+    /// first (minutes), then the small steps, then the long file copy, and last the local prune. The dated
+    /// local folder is the backup; no copy of it is uploaded (M.LNCH-T163). Every step is isolated: one
+    /// throwing or failing never skips the ones after it.
     /// </summary>
     public static int Run(int? keepOption, Deps d)
     {
@@ -188,7 +185,7 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         if (fileResult.Ok) AnsiConsole.MarkupLine($"[white]Files:[/] [green]OK[/] ({FormatBytes(fileResult.BytesCopied)})");
         else Fail($"File copy FAILED (robocopy exit {fileResult.RobocopyExitCode})");
 
-        // 5. Local prune, decided on the local steps alone: the upload below can't block or trigger it.
+        // 5. Local prune.
         var pruned = 0;
         if (keepOption is not null && !ok)
         {
@@ -215,34 +212,10 @@ public sealed class BackupCommand : Command<BackupCommand.Settings>
         }
 
         Serilog.Log.Information(
-            "MindAttic.Launcher backup local steps {Outcome}: target={Target} files={FilesOk} appData={AppDataOk} databases={DbOk}/{DbTotal} sqlite={SqliteOk}/{SqliteTotal} pruned={Pruned}",
+            "MindAttic.Launcher backup {Outcome}: target={Target} files={FilesOk} appData={AppDataOk} databases={DbOk}/{DbTotal} sqlite={SqliteOk}/{SqliteTotal} pruned={Pruned}",
             ok ? "OK" : "PARTIAL FAILURE", target, fileResult.Ok, appDataResult.Ok,
             dbResults.Count(r => r.Ok), dbResults.Count,
             sqliteResults.Count(r => r.Ok), sqliteResults.Count, pruned);
-
-        // 6. Last: the off-machine copy of the night's databases. Whatever databases did back up are sent
-        //    even when another step failed; a failed upload fails the run but deletes nothing.
-        AzureUploadResult upload;
-        try
-        {
-            upload = d.UploadDatabases(
-                Path.Combine(target, AzureSqlExportService.DatabasesSubfolder), Path.GetFileName(target), settingsData);
-        }
-        catch (Exception ex)
-        {
-            upload = new AzureUploadResult(false, false, $"Azure upload FAILED: {ex.Message}. Nothing was deleted in Azure or on disk.");
-        }
-        ok &= upload.Ok;
-        if (upload.Skipped) Note(upload.Message);
-        else if (upload.Ok) Note($"Azure upload OK: {upload.Files} file(s), {FormatBytes(upload.Bytes)}, {upload.PrefixesPruned} old night(s) pruned");
-        else Fail(upload.Message);
-
-        Serilog.Log.Information(
-            "MindAttic.Launcher backup {Outcome}: target={Target} files={FilesOk} appData={AppDataOk} databases={DbOk}/{DbTotal} sqlite={SqliteOk}/{SqliteTotal} pruned={Pruned} upload={Upload}",
-            ok ? "OK" : "PARTIAL FAILURE", target, fileResult.Ok, appDataResult.Ok,
-            dbResults.Count(r => r.Ok), dbResults.Count,
-            sqliteResults.Count(r => r.Ok), sqliteResults.Count, pruned,
-            upload.Skipped ? "off" : upload.Ok ? "OK" : "FAILED");
 
         return ok ? 0 : 1;
     }

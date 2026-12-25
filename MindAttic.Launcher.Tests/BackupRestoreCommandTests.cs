@@ -29,7 +29,7 @@ public sealed class BackupRestoreCommandTests
     private static BackupCommand.Deps BackupDeps(
         bool files = true, bool appData = true, bool[]? sql = null, bool[]? sqlite = null,
         IReadOnlyList<string>? folders = null, Action<string>? delete = null, AppSettings? settings = null,
-        AzureUploadResult? upload = null, List<string>? order = null) =>
+        List<string>? order = null) =>
         new(
             @"R:\Backup",
             () => @"R:\Backup\2026-01-01",
@@ -43,8 +43,7 @@ public sealed class BackupRestoreCommandTests
             },
             (_, t) => { order?.Add("sqlite"); return (sqlite ?? []).Select((ok, i) => new SqliteBackupResult($"p{i}", $"f{i}.db", ok, ok ? 0 : 1, TimeSpan.Zero, "f")).ToList(); },
             _ => folders ?? [],
-            delete ?? (_ => { }),
-            (folder, prefix, _) => { order?.Add($"upload:{prefix}:{folder}"); return upload ?? new AzureUploadResult(true, false, "ok"); });
+            delete ?? (_ => { }));
 
     private static AppSettings WithDatabases(params string[] databases)
     {
@@ -54,14 +53,11 @@ public sealed class BackupRestoreCommandTests
     }
 
     [Test]
-    public void Backup_exports_azure_sql_first_the_file_copy_late_and_the_upload_last()
+    public void Backup_exports_azure_sql_first_and_the_file_copy_last()
     {
         var order = new List<string>();
         Assert.That(BackupCommand.Run(null, BackupDeps(order: order)), Is.EqualTo(0));
-        Assert.That(order, Is.EqualTo(new[]
-        {
-            "azure:Db", "sqlite", "appdata", "files", @"upload:2026-01-01:R:\Backup\2026-01-01\Databases"
-        }));
+        Assert.That(order, Is.EqualTo(new[] { "azure:Db", "sqlite", "appdata", "files" }));
     }
 
     // ---- M.LNCH-T137: the databases are on Azure SQL; only what the projects list is exported ----
@@ -95,23 +91,13 @@ public sealed class BackupRestoreCommandTests
     }
 
     [Test]
-    public void Backup_returns_1_when_the_upload_fails_and_still_prunes_locally()
-    {
-        var deleted = new List<string>();
-        var deps = BackupDeps(upload: new AzureUploadResult(false, false, "no az"),
-            folders: [@"R:\Backup\2026-01-02", @"R:\Backup\2026-01-01"], delete: deleted.Add);
-        Assert.That(BackupCommand.Run(1, deps), Is.EqualTo(1));
-        Assert.That(deleted, Is.EqualTo(new[] { @"R:\Backup\2026-01-01" }));
-    }
-
-    [Test]
     public void Backup_survives_a_step_that_throws()
     {
         var order = new List<string>();
         var deps = BackupDeps(order: order) with { ZipAppData = _ => throw new IOException("locked") };
         Assert.That(BackupCommand.Run(null, deps), Is.EqualTo(1));
         Assert.That(order, Does.Contain("files"));
-        Assert.That(order.Last(), Does.StartWith("upload:"));
+        Assert.That(order.Last(), Is.EqualTo("files"));
     }
 
     [Test]
